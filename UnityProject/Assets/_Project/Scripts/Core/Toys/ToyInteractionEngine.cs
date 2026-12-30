@@ -76,7 +76,8 @@ namespace BDSMGame.Core.Toys
             bool pointerDown,
             bool isHoldingBreathCover,
             bool isPresentingNearEyes,
-            out float eyeAnticipationLevel)
+            out float eyeAnticipationLevel,
+            bool isManualInsertionDragActive = false)
         {
             float safeDt = dt > 0f ? dt : 0f;
 
@@ -158,7 +159,7 @@ namespace BDSMGame.Core.Toys
                 else
                 {
                     float strokeScale;
-                    if (ActiveInsertion.AutoPistonEnabled && ActiveInsertion.PistonSpeed > 0f)
+                    if (!isManualInsertionDragActive && ActiveInsertion.AutoPistonEnabled && ActiveInsertion.PistonSpeed > 0f)
                     {
                         _pistonPhase += safeDt * ActiveInsertion.PistonSpeed * Mathf.PI * 2f;
                         ActiveInsertion.Depth01 = 0.5f - 0.5f * Mathf.Cos(_pistonPhase);

@@ -350,5 +350,28 @@ namespace BDSMGame.Tests.EditMode
             engine.ComputeFrameStimulation(0.1f, 2.4f, BodyZone.Waist, Vector2.zero, true, false, false, out _);
             Assert.That(startleZones.Count, Is.EqualTo(1));
         }
+
+        [Test]
+        public void ManualInsertionDrag_OverridesAutoPistonWhileDragging_AndResumesOnRelease()
+        {
+            var equip = new EquipmentStateManager();
+            var mask = new MaskSystemController(equip);
+            var engine = new ToyInteractionEngine(equip, mask);
+            var piston = MakeToy("piston_manual", ToyCategory.InsertionPiston, baseStimRate: 15f);
+
+            Assert.That(engine.TryStartInsertion(BodyZone.Crotch, piston), Is.True);
+            engine.UpdateInsertionStroke(0.85f, autoPiston: true, pistonSpeed: 1.5f);
+
+            // While manually dragging, AutoPistonEnabled does not overwrite manual depth
+            float dragStim = engine.ComputeFrameStimulation(
+                0.2f, 0.2f, BodyZone.Crotch, Vector2.zero, true, false, false, out _, isManualInsertionDragActive: true);
+            Assert.That(dragStim, Is.GreaterThan(0f));
+            Assert.That(engine.ActiveInsertion.Depth01, Is.EqualTo(0.85f).Within(0.0001f));
+
+            // After release, auto-piston resumes from the current phase
+            engine.ComputeFrameStimulation(
+                0.2f, 0.4f, BodyZone.Crotch, Vector2.zero, false, false, false, out _, isManualInsertionDragActive: false);
+            Assert.That(engine.ActiveInsertion.Depth01, Is.Not.EqualTo(0.85f).Within(0.01f));
+        }
     }
 }

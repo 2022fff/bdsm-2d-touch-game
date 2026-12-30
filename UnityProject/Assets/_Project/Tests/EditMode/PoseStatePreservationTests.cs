@@ -352,6 +352,13 @@ namespace BDSMGame.Tests.EditMode
                 {
                     Assert.That(transformNames.Contains(anchor), Is.True, $"Missing anchor '{anchor}' on {prefabPath}");
                 }
+
+                Transform nasalTube = prefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "ExternalNasalTube");
+                Transform mouthTube = prefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "ExternalMouthTube");
+                Transform dropletBurst = prefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "MucusDropletBurst");
+                Assert.That(nasalTube?.GetComponent<LineRenderer>()?.sharedMaterial, Is.Not.Null, $"ExternalNasalTube missing sharedMaterial on {prefabPath}");
+                Assert.That(mouthTube?.GetComponent<LineRenderer>()?.sharedMaterial, Is.Not.Null, $"ExternalMouthTube missing sharedMaterial on {prefabPath}");
+                Assert.That(dropletBurst?.GetComponent<ParticleSystemRenderer>()?.sharedMaterial, Is.Not.Null, $"MucusDropletBurst missing sharedMaterial on {prefabPath}");
             }
 
             // Verify MainPlayScene.unity contains wired PoseRigController with all 4 entries

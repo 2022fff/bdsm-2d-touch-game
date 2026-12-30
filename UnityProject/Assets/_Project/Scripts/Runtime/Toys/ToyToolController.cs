@@ -210,6 +210,8 @@ namespace BDSMGame.Runtime.Toys
                 && activeToy != null
                 && activeToy.Category != ToyCategory.BareHand;
 
+            bool isManualInsertionDragActive = false;
+
             if (activeToy != null && !pointerOverUi)
             {
                 if (activeToy.Category == ToyCategory.Impact && leftPressed && HoveredZone.HasValue)
@@ -227,10 +229,14 @@ namespace BDSMGame.Runtime.Toys
                         }
                     }
 
-                    if (leftDown && _engine.ActiveInsertion.IsActive && Mathf.Abs(worldDelta.y) > 0.0001f)
+                    if (leftDown && _engine.ActiveInsertion.IsActive)
                     {
-                        float nextDepth = Mathf.Clamp01(_engine.ActiveInsertion.Depth01 + worldDelta.y * insertionDragScale);
-                        _engine.UpdateInsertionStroke(nextDepth, _engine.ActiveInsertion.AutoPistonEnabled, _engine.ActiveInsertion.PistonSpeed);
+                        isManualInsertionDragActive = true;
+                        if (Mathf.Abs(worldDelta.y) > 0.0001f)
+                        {
+                            float nextDepth = Mathf.Clamp01(_engine.ActiveInsertion.Depth01 + worldDelta.y * insertionDragScale);
+                            _engine.UpdateInsertionStroke(nextDepth, _engine.ActiveInsertion.AutoPistonEnabled, _engine.ActiveInsertion.PistonSpeed);
+                        }
                     }
                 }
             }
@@ -243,7 +249,8 @@ namespace BDSMGame.Runtime.Toys
                 leftDown,
                 isHoldingBreathCover,
                 isPresentingNearEyes,
-                out float eyeAnticipation);
+                out float eyeAnticipation,
+                isManualInsertionDragActive);
             CurrentEyeAnticipationLevel = eyeAnticipation;
 
             UpdateUnderSuitBulge();

@@ -16,6 +16,7 @@ using BDSMGame.Runtime.Toys;
 using BDSMGame.Runtime.UI;
 using BDSMGame.Runtime.VFX;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -437,17 +438,22 @@ namespace BDSMGame.Tests.EditMode
             GameBootstrap bootstrap = CreateWiredBootstrap();
             bootstrap.StepFrame(0.016f, 0.016f, edgeLockEnabled: false, reviveRequested: false);
 
-            Text[] allTexts = bootstrap.Hud.GetComponentsInChildren<Text>(true);
+            TMP_Text[] allTexts = bootstrap.Hud.GetComponentsInChildren<TMP_Text>(true);
             Assert.That(allTexts.Length, Is.GreaterThan(20));
 
-            foreach (Text txt in allTexts)
+            foreach (TMP_Text txt in allTexts)
             {
-                Assert.That(txt.font, Is.Not.Null, $"Text '{txt.text}' must have a resolved non-null font.");
+                Assert.That(txt.font, Is.Not.Null, $"TMP_Text '{txt.text}' must have a resolved non-null TMP_FontAsset.");
+                Assert.That(txt.fontSize, Is.GreaterThanOrEqualTo(14f), $"TMP_Text '{txt.text}' must use fontSize >= 14.");
             }
 
             string[] labels = allTexts.Select(t => t.text).ToArray();
             string[] requiredJapaneseSnippets =
             {
+                "マスク",
+                "衣装・拘束",
+                "玩具・拭き取り",
+                "表情・状態",
                 "X字拘束",
                 "拘束椅子",
                 "立ち拘束",
@@ -498,13 +504,83 @@ namespace BDSMGame.Tests.EditMode
                     $"Found leftover English-only HUD text: '{leftover}'.");
             }
 
-            MaskItemData kigurumi = bootstrap.MaskCatalog.First(m => m.SubType == MaskSubType.KigurumiRealistic);
-            bootstrap.MaskSystem.EquipMask(kigurumi, animate: false);
+            MaskItemData[] kigurumis = bootstrap.MaskCatalog.Where(m => m.SubType == MaskSubType.KigurumiRealistic).ToArray();
+            Assert.That(kigurumis.Length, Is.GreaterThanOrEqualTo(2));
+            bootstrap.MaskSystem.EquipMask(kigurumis[0], animate: false);
             bootstrap.StepFrame(0.016f, 0.032f, edgeLockEnabled: false, reviveRequested: false);
             Assert.That(
-                allTexts.Any(t => t.text != null && t.text.Contains("Kigurumi（リアル造形）")),
+                allTexts.Any(t => t.text != null && t.text.Contains("Kigurumi（リアル造形 #1）")),
                 Is.True,
-                "Active mask label should display localized Japanese mask name.");
+                "Active mask label should include variant #1 for multi-variant mask.");
+
+            bootstrap.MaskSystem.EquipMask(kigurumis[1], animate: false);
+            bootstrap.StepFrame(0.016f, 0.048f, edgeLockEnabled: false, reviveRequested: false);
+            Assert.That(
+                allTexts.Any(t => t.text != null && t.text.Contains("Kigurumi（リアル造形 #2）")),
+                Is.True,
+                "Active mask label should include variant #2 for multi-variant mask.");
+        }
+
+        [Test]
+        public void GameHudController_ActiveHighlights_SliderGating_AndBidirectionalSync_Work()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+            Color accent = new Color(0.76f, 0.24f, 0.48f, 1f);
+
+            Button toyVibeBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true).First(b => b.gameObject.name == "Btn_バイブ");
+            Button matPvcBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true).First(b => b.gameObject.name == "Btn_PVC");
+            Button crotchCondomBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true).First(b => b.gameObject.name == "Btn_コンドーム状");
+            Button suitTabBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true).First(b => b.gameObject.name == "Btn_衣装・拘束");
+
+            suitTabBtn.onClick.Invoke();
+            toyVibeBtn.onClick.Invoke();
+            matPvcBtn.onClick.Invoke();
+            crotchCondomBtn.onClick.Invoke();
+            bootstrap.StepFrame(0.016f, 0.016f, edgeLockEnabled: false, reviveRequested: false);
+
+            Assert.That(suitTabBtn.GetComponent<Image>().color, Is.EqualTo(accent));
+            Assert.That(toyVibeBtn.GetComponent<Image>().color, Is.EqualTo(accent));
+            Assert.That(matPvcBtn.GetComponent<Image>().color, Is.EqualTo(accent));
+            Assert.That(crotchCondomBtn.GetComponent<Image>().color, Is.EqualTo(accent));
+
+            // Smart interactable gating
+            Slider mouthOpenSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true).First(s => s.gameObject.name == "Slider_口の開き");
+            Slider apertureSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true).First(s => s.gameObject.name == "Slider_口元開度");
+            Slider valveSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true).First(s => s.gameObject.name == "Slider_呼吸バルブ開度");
+            Slider crotchZipSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true).First(s => s.gameObject.name == "Slider_股間ジッパー");
+            Assert.That(mouthOpenSlider.interactable, Is.False);
+            Assert.That(apertureSlider.interactable, Is.False);
+            Assert.That(valveSlider.interactable, Is.False);
+            Assert.That(crotchZipSlider.interactable, Is.False);
+
+            MaskItemData openableMask = bootstrap.MaskCatalog.First(m => m.DefaultMouthApertureMode == MouthApertureMode.Openable);
+            bootstrap.MaskSystem.EquipMask(openableMask, animate: true);
+            bootstrap.StepFrame(0.4f, 0.416f, edgeLockEnabled: false, reviveRequested: false);
+
+            Assert.That(apertureSlider.interactable, Is.True);
+            Assert.That(
+                bootstrap.Hud.MaskHalfOffSlider.value,
+                Is.EqualTo(bootstrap.Equipment.GetSlot(EquipSlot.HoodMask).Progress).Within(0.01f),
+                "TickHud should sync MaskHalfOffSlider with automated mask equip tween.");
+
+            // Blocked crotch & mouth insertions show Japanese toast messages
+            OutfitItemData suit = bootstrap.OutfitCatalog.First(o => o.Slot == EquipSlot.BaseSuit);
+            bootstrap.Equipment.Equip(EquipSlot.BaseSuit, suit, animate: false);
+            bootstrap.Equipment.SetSuitCrotchStyle(CrotchStyle.SeamlessSolid);
+            Button crotchInsertBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true).First(b => b.gameObject.name == "Btn_股間挿入");
+            crotchInsertBtn.onClick.Invoke();
+            Assert.That(bootstrap.Hud.IsToastVisible, Is.True);
+            Assert.That(bootstrap.Hud.LastToastMessage, Is.EqualTo("股間ジッパーを開くか、スーツを半脱ぎ／脱衣してください"));
+
+            bootstrap.MaskSystem.EquipMask(openableMask, animate: false);
+            bootstrap.MaskSystem.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, TubeRoutingMode.InternalOnly);
+            Button mouthInsertBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true).First(b => b.gameObject.name == "Btn_口元挿入");
+            mouthInsertBtn.onClick.Invoke();
+            Assert.That(bootstrap.Hud.LastToastMessage, Is.EqualTo("口元を開くか、口枷・インナーを外してください"));
+
+            // Control hint exists
+            TMP_Text[] allTexts = bootstrap.Hud.GetComponentsInChildren<TMP_Text>(true);
+            Assert.That(allTexts.Any(t => t.text != null && t.text.Contains("左ドラッグ: 操作")), Is.True);
         }
 
         [Test]
@@ -631,9 +707,11 @@ namespace BDSMGame.Tests.EditMode
             Material skinMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Mat_CharacterSkin2D.mat");
             Material garmentMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Mat_Garment2D.mat");
             Material mucusMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Mat_MucusStrand2D.mat");
+            Material tubeMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Mat_Tube2D.mat");
             Assert.That(skinMat, Is.Not.Null, "Missing Mat_CharacterSkin2D.mat");
             Assert.That(garmentMat, Is.Not.Null, "Missing Mat_Garment2D.mat");
             Assert.That(mucusMat, Is.Not.Null, "Missing Mat_MucusStrand2D.mat");
+            Assert.That(tubeMat, Is.Not.Null, "Missing Mat_Tube2D.mat");
 
             var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/MainPlayScene.unity", OpenSceneMode.Additive);
             try

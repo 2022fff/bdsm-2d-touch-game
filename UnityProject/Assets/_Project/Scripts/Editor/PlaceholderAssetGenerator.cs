@@ -33,6 +33,7 @@ namespace BDSMGame.Editor
         public const string SkinMaterialPath = MaterialsDir + "/Mat_CharacterSkin2D.mat";
         public const string GarmentMaterialPath = MaterialsDir + "/Mat_Garment2D.mat";
         public const string MucusMaterialPath = MaterialsDir + "/Mat_MucusStrand2D.mat";
+        public const string TubeMaterialPath = MaterialsDir + "/Mat_Tube2D.mat";
         public const string ProfileAssetPath = DataPosesDir + "/PoseProfile_XFrameRestraint.asset";
         public const string PrefabAssetPath = PrefabsPosesDir + "/Pose_XFrameRestraint.prefab";
         public const string SceneAssetPath = ScenesDir + "/MainPlayScene.unity";
@@ -189,6 +190,7 @@ namespace BDSMGame.Editor
             new AudioSpec("latex_rub.wav", 0.6f, 520f, 9.0f, 0.35f, true),
             new AudioSpec("zentai_rub.wav", 0.6f, 240f, 6.0f, 0.75f, true),
             new AudioSpec("zipper.wav", 0.55f, 880f, 28.0f, 0.50f, true),
+            new AudioSpec("valve.wav", 0.35f, 640f, 22.0f, 0.55f, true),
             new AudioSpec("wet_pull.wav", 0.45f, 320f, 14.0f, 0.40f, true),
             new AudioSpec("whip_hit.wav", 0.30f, 140f, 32.0f, 0.90f, true),
             new AudioSpec("chain_creak.wav", 0.70f, 760f, 11.0f, 0.25f, true),
@@ -244,6 +246,8 @@ namespace BDSMGame.Editor
             Material skinMat = CreateOrUpdateMaterial(SkinMaterialPath, "BDSMGame/CharacterSkin2D");
             Material garmentMat = CreateOrUpdateMaterial(GarmentMaterialPath, "BDSMGame/Garment2D");
             Material mucusMat = CreateOrUpdateMaterial(MucusMaterialPath, "BDSMGame/MucusStrand2D");
+            Shader tubeShader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default") ?? Shader.Find("BDSMGame/Garment2D");
+            Material tubeMat = CreateOrUpdateMaterial(TubeMaterialPath, tubeShader != null ? tubeShader.name : "BDSMGame/Garment2D");
 
             var sprites = LoadBodySprites(spriteSpecs);
             PoseLayoutSpec[] layouts = GetPoseLayouts();
@@ -255,7 +259,7 @@ namespace BDSMGame.Editor
                 {
                     PoseId = layout.PoseId,
                     Profile = CreateOrUpdatePoseProfile(layout),
-                    Prefab = CreateOrUpdatePosePrefab(layout, sprites, skinMat, garmentMat, mucusMat)
+                    Prefab = CreateOrUpdatePosePrefab(layout, sprites, skinMat, garmentMat, mucusMat, tubeMat)
                 };
             }
 
@@ -472,7 +476,8 @@ namespace BDSMGame.Editor
             Dictionary<string, Sprite> sprites,
             Material skinMat,
             Material garmentMat,
-            Material mucusMat)
+            Material mucusMat,
+            Material tubeMat)
         {
             var root = new GameObject("Pose_" + layout.Key);
             try
@@ -533,8 +538,8 @@ namespace BDSMGame.Editor
                 CreateGarmentOverlay(head, "MaskOverlay", new Vector3(0f, 0.02f, 0f), sprites["MaskOverlay"], 29, garmentMat);
 
                 // External breathing tubes & mucus strand / droplet burst VFX
-                CreateLineRendererChild(head, "ExternalNasalTube", 32, 0.04f, new Color(0.75f, 0.82f, 0.88f, 0.9f), null);
-                CreateLineRendererChild(head, "ExternalMouthTube", 32, 0.05f, new Color(0.78f, 0.84f, 0.90f, 0.9f), null);
+                CreateLineRendererChild(head, "ExternalNasalTube", 32, 0.04f, new Color(0.75f, 0.82f, 0.88f, 0.9f), tubeMat);
+                CreateLineRendererChild(head, "ExternalMouthTube", 32, 0.05f, new Color(0.78f, 0.84f, 0.90f, 0.9f), tubeMat);
                 CreateLineRendererChild(head, "MucusStrand", 33, 0.025f, new Color(0.94f, 0.97f, 1.0f, 0.85f), mucusMat);
 
                 Transform burstTr = CreateChild(head, "MucusDropletBurst", new Vector3(0f, -0.24f, 0f));
@@ -545,6 +550,11 @@ namespace BDSMGame.Editor
                 main.startSpeed = 0.8f;
                 main.startLifetime = 0.45f;
                 main.startColor = new Color(0.95f, 0.98f, 1f, 0.85f);
+                var psRenderer = burstTr.GetComponent<ParticleSystemRenderer>();
+                if (psRenderer != null && mucusMat != null)
+                {
+                    psRenderer.sharedMaterial = mucusMat;
+                }
 
                 // Toy visuals: 3 rotors + insertion visual & depth mask
                 CreateToyVisual(breastL, "RotorVisual_BreastL", Vector3.zero, sprites["RotorVisual"], 15, deactivateGameObject: false);
