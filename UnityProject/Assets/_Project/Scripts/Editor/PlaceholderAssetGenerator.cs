@@ -1,0 +1,444 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using BDSMGame.Core.Physiology;
+using BDSMGame.Core.Poses;
+using BDSMGame.Runtime.Camera;
+using BDSMGame.Runtime.Character;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+namespace BDSMGame.Editor
+{
+    public static class PlaceholderAssetGenerator
+    {
+        private const string SpritesDir = "Assets/_Project/Placeholders/Sprites";
+        private const string AudioDir = "Assets/_Project/Placeholders/Audio";
+        private const string DataPosesDir = "Assets/_Project/Data/Poses";
+        private const string PrefabsPosesDir = "Assets/_Project/Prefabs/Poses";
+        private const string ScenesDir = "Assets/_Project/Scenes";
+
+        public const string ProfileAssetPath = DataPosesDir + "/PoseProfile_XFrameRestraint.asset";
+        public const string PrefabAssetPath = PrefabsPosesDir + "/Pose_XFrameRestraint.prefab";
+        public const string SceneAssetPath = ScenesDir + "/MainPlayScene.unity";
+
+        private readonly struct SpriteSpec
+        {
+            public readonly string Name;
+            public readonly int Width;
+            public readonly int Height;
+            public readonly Color Fill;
+            public readonly Color Outline;
+            public readonly bool IsCapsule;
+
+            public SpriteSpec(string name, int width, int height, Color fill, Color outline, bool isCapsule)
+            {
+                Name = name;
+                Width = width;
+                Height = height;
+                Fill = fill;
+                Outline = outline;
+                IsCapsule = isCapsule;
+            }
+        }
+
+        private readonly struct AudioSpec
+        {
+            public readonly string FileName;
+            public readonly float Duration;
+            public readonly float BaseFreq;
+            public readonly float ModFreq;
+            public readonly float NoiseMix;
+            public readonly bool DecayEnvelope;
+
+            public AudioSpec(string fileName, float duration, float baseFreq, float modFreq, float noiseMix, bool decayEnvelope)
+            {
+                FileName = fileName;
+                Duration = duration;
+                BaseFreq = baseFreq;
+                ModFreq = modFreq;
+                NoiseMix = noiseMix;
+                DecayEnvelope = decayEnvelope;
+            }
+        }
+
+        private static readonly SpriteSpec[] BodySpriteSpecs =
+        {
+            new SpriteSpec("Head", 112, 136, new Color(0.96f, 0.84f, 0.78f), new Color(0.35f, 0.24f, 0.22f), false),
+            new SpriteSpec("FaceBase", 96, 112, new Color(0.98f, 0.87f, 0.82f), new Color(0.45f, 0.30f, 0.28f), false),
+            new SpriteSpec("Hair", 140, 176, new Color(0.18f, 0.14f, 0.22f), new Color(0.08f, 0.06f, 0.11f), false),
+            new SpriteSpec("Torso", 156, 210, new Color(0.95f, 0.82f, 0.76f), new Color(0.35f, 0.24f, 0.22f), true),
+            new SpriteSpec("BreastLeft", 76, 76, new Color(0.97f, 0.81f, 0.77f), new Color(0.48f, 0.30f, 0.30f), false),
+            new SpriteSpec("BreastRight", 76, 76, new Color(0.97f, 0.81f, 0.77f), new Color(0.48f, 0.30f, 0.30f), false),
+            new SpriteSpec("Waist", 136, 128, new Color(0.94f, 0.80f, 0.74f), new Color(0.35f, 0.24f, 0.22f), true),
+            new SpriteSpec("Crotch", 120, 96, new Color(0.93f, 0.76f, 0.73f), new Color(0.46f, 0.28f, 0.28f), false),
+            new SpriteSpec("ArmLeft", 52, 260, new Color(0.95f, 0.82f, 0.76f), new Color(0.35f, 0.24f, 0.22f), true),
+            new SpriteSpec("ArmRight", 52, 260, new Color(0.95f, 0.82f, 0.76f), new Color(0.35f, 0.24f, 0.22f), true),
+            new SpriteSpec("LegLeft", 76, 360, new Color(0.95f, 0.81f, 0.75f), new Color(0.35f, 0.24f, 0.22f), true),
+            new SpriteSpec("LegRight", 76, 360, new Color(0.95f, 0.81f, 0.75f), new Color(0.35f, 0.24f, 0.22f), true)
+        };
+
+        private static readonly AudioSpec[] PlaceholderAudioSpecs =
+        {
+            new AudioSpec("breath_loop.wav", 1.2f, 180f, 1.5f, 0.45f, false),
+            new AudioSpec("moan_clear.wav", 0.9f, 340f, 4.0f, 0.08f, true),
+            new AudioSpec("moan_gagged.wav", 0.9f, 210f, 3.0f, 0.12f, true),
+            new AudioSpec("moan_oral.wav", 0.9f, 260f, 5.0f, 0.18f, true),
+            new AudioSpec("gag_cough.wav", 0.45f, 150f, 18.0f, 0.65f, true),
+            new AudioSpec("latex_rub.wav", 0.6f, 520f, 9.0f, 0.35f, true),
+            new AudioSpec("zentai_rub.wav", 0.6f, 240f, 6.0f, 0.75f, true),
+            new AudioSpec("zipper.wav", 0.55f, 880f, 28.0f, 0.50f, true),
+            new AudioSpec("wet_pull.wav", 0.45f, 320f, 14.0f, 0.40f, true),
+            new AudioSpec("whip_hit.wav", 0.30f, 140f, 32.0f, 0.90f, true),
+            new AudioSpec("chain_creak.wav", 0.70f, 760f, 11.0f, 0.25f, true),
+            new AudioSpec("vibe_loop.wav", 1.0f, 95f, 2.0f, 0.05f, false)
+        };
+
+        [MenuItem("BDSMGame/Generate Placeholder Assets")]
+        public static void GenerateAll()
+        {
+            EnsureFolder(SpritesDir);
+            EnsureFolder(AudioDir);
+            EnsureFolder(DataPosesDir);
+            EnsureFolder(PrefabsPosesDir);
+            EnsureFolder(ScenesDir);
+
+            GenerateSprites();
+            GenerateAudioClips();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            ConfigureSpriteImporters();
+
+            PoseProfileData profile = CreateOrUpdatePoseProfile();
+            GameObject prefab = CreateOrUpdateXFramePrefab();
+            CreateOrUpdateMainScene(profile, prefab);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            Debug.Log("[PlaceholderAssetGenerator] Generated placeholder PNGs, WAVs, PoseProfile, XFrame prefab, and MainPlayScene.");
+        }
+
+        private static void GenerateSprites()
+        {
+            foreach (SpriteSpec spec in BodySpriteSpecs)
+            {
+                string assetPath = $"{SpritesDir}/{spec.Name}.png";
+                var tex = new Texture2D(spec.Width, spec.Height, TextureFormat.RGBA32, false);
+                var pixels = new Color32[spec.Width * spec.Height];
+
+                float halfW = (spec.Width - 6f) * 0.5f;
+                float halfH = (spec.Height - 6f) * 0.5f;
+                float cx = (spec.Width - 1f) * 0.5f;
+                float cy = (spec.Height - 1f) * 0.5f;
+                float radius = Mathf.Min(halfW, halfH);
+                float segHalfH = Mathf.Max(0f, halfH - radius);
+
+                for (int y = 0; y < spec.Height; y++)
+                {
+                    for (int x = 0; x < spec.Width; x++)
+                    {
+                        float dx = x - cx;
+                        float dy = y - cy;
+                        float normDist;
+                        if (spec.IsCapsule)
+                        {
+                            float clampedY = Mathf.Clamp(dy, -segHalfH, segHalfH);
+                            float qx = dx / Mathf.Max(1f, halfW);
+                            float qy = (dy - clampedY) / Mathf.Max(1f, radius);
+                            normDist = Mathf.Sqrt(qx * qx + qy * qy);
+                        }
+                        else
+                        {
+                            float qx = dx / Mathf.Max(1f, halfW);
+                            float qy = dy / Mathf.Max(1f, halfH);
+                            normDist = Mathf.Sqrt(qx * qx + qy * qy);
+                        }
+
+                        Color col = Color.clear;
+                        if (normDist <= 1.0f)
+                        {
+                            float shade = 1.0f - 0.14f * Mathf.Clamp01(normDist) + 0.06f * (dy / Mathf.Max(1f, halfH));
+                            col = new Color(
+                                Mathf.Clamp01(spec.Fill.r * shade),
+                                Mathf.Clamp01(spec.Fill.g * shade),
+                                Mathf.Clamp01(spec.Fill.b * shade),
+                                1f);
+
+                            if (normDist > 0.88f)
+                            {
+                                float borderT = Mathf.InverseLerp(0.88f, 0.96f, normDist);
+                                col = Color.Lerp(col, spec.Outline, borderT);
+                            }
+
+                            if (normDist > 0.96f)
+                            {
+                                col.a = Mathf.Clamp01(1f - Mathf.InverseLerp(0.96f, 1.0f, normDist));
+                            }
+                        }
+
+                        pixels[y * spec.Width + x] = col;
+                    }
+                }
+
+                tex.SetPixels32(pixels);
+                tex.Apply(false, false);
+                byte[] png = tex.EncodeToPNG();
+                UnityEngine.Object.DestroyImmediate(tex);
+                File.WriteAllBytes(ToAbsolutePath(assetPath), png);
+            }
+        }
+
+        private static void ConfigureSpriteImporters()
+        {
+            foreach (SpriteSpec spec in BodySpriteSpecs)
+            {
+                string assetPath = $"{SpritesDir}/{spec.Name}.png";
+                var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                if (importer == null)
+                {
+                    continue;
+                }
+
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.isReadable = true;
+                importer.spritePixelsPerUnit = 100f;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.SaveAndReimport();
+            }
+        }
+
+        private static void GenerateAudioClips()
+        {
+            const int sampleRate = 22050;
+            for (int i = 0; i < PlaceholderAudioSpecs.Length; i++)
+            {
+                AudioSpec spec = PlaceholderAudioSpecs[i];
+                int sampleCount = Mathf.Max(1, Mathf.RoundToInt(spec.Duration * sampleRate));
+                var samples = new short[sampleCount];
+                uint rng = (uint)(0x12345678u + i * 7919u);
+
+                for (int s = 0; s < sampleCount; s++)
+                {
+                    float t = s / (float)sampleRate;
+                    float u = s / (float)sampleCount;
+                    float env = spec.DecayEnvelope
+                        ? Mathf.Sin(Mathf.Min(1f, u * 12f) * Mathf.PI * 0.5f) * Mathf.Exp(-3.5f * u)
+                        : 0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * spec.ModFreq * t);
+
+                    float freq = spec.BaseFreq * (1f + 0.12f * Mathf.Sin(2f * Mathf.PI * spec.ModFreq * t));
+                    float tone = Mathf.Sin(2f * Mathf.PI * freq * t);
+
+                    rng = rng * 1664525u + 1013904223u;
+                    float noise = ((rng >> 16) / 32767.5f) - 1f;
+
+                    float value = Mathf.Clamp((tone * (1f - spec.NoiseMix) + noise * spec.NoiseMix) * env * 0.35f, -1f, 1f);
+                    samples[s] = (short)Mathf.RoundToInt(value * short.MaxValue);
+                }
+
+                WriteMono16Wav(ToAbsolutePath($"{AudioDir}/{spec.FileName}"), sampleRate, samples);
+            }
+        }
+
+        private static void WriteMono16Wav(string filePath, int sampleRate, short[] samples)
+        {
+            int dataBytes = samples.Length * 2;
+            using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write);
+            using var writer = new BinaryWriter(stream, Encoding.ASCII);
+
+            writer.Write(Encoding.ASCII.GetBytes("RIFF"));
+            writer.Write(36 + dataBytes);
+            writer.Write(Encoding.ASCII.GetBytes("WAVE"));
+            writer.Write(Encoding.ASCII.GetBytes("fmt "));
+            writer.Write(16);
+            writer.Write((short)1); // PCM
+            writer.Write((short)1); // Mono
+            writer.Write(sampleRate);
+            writer.Write(sampleRate * 2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write(Encoding.ASCII.GetBytes("data"));
+            writer.Write(dataBytes);
+
+            for (int i = 0; i < samples.Length; i++)
+            {
+                writer.Write(samples[i]);
+            }
+        }
+
+        private static PoseProfileData CreateOrUpdatePoseProfile()
+        {
+            PoseProfileData profile = AssetDatabase.LoadAssetAtPath<PoseProfileData>(ProfileAssetPath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<PoseProfileData>();
+                profile.InitializeDefaults(PoseId.XFrameRestraint);
+                AssetDatabase.CreateAsset(profile, ProfileAssetPath);
+            }
+            else
+            {
+                profile.InitializeDefaults(PoseId.XFrameRestraint);
+                EditorUtility.SetDirty(profile);
+            }
+
+            return profile;
+        }
+
+        private static GameObject CreateOrUpdateXFramePrefab()
+        {
+            var sprites = new Dictionary<string, Sprite>(BodySpriteSpecs.Length);
+            foreach (SpriteSpec spec in BodySpriteSpecs)
+            {
+                sprites[spec.Name] = AssetDatabase.LoadAssetAtPath<Sprite>($"{SpritesDir}/{spec.Name}.png");
+            }
+
+            var root = new GameObject("Pose_XFrameRestraint");
+            try
+            {
+                Transform rigRoot = CreateChild(root.transform, "RigRoot", Vector3.zero);
+                Transform pelvis = CreateChild(rigRoot, "Pelvis", new Vector3(0f, -0.35f, 0f));
+
+                Transform waist = CreatePart(pelvis, "Waist", new Vector3(0f, 0.35f, 0f), 0f, sprites["Waist"], 10, BodyZone.Waist, new Vector2(1.25f, 1.15f), false);
+                Transform torso = CreatePart(waist, "Torso", new Vector3(0f, 1.15f, 0f), 0f, sprites["Torso"], 12, BodyZone.Torso, new Vector2(1.45f, 1.95f), false);
+
+                CreatePart(torso, "BreastLeft", new Vector3(-0.34f, 0.25f, 0f), 0f, sprites["BreastLeft"], 15, BodyZone.ChestLeft, new Vector2(0.72f, 0.72f), true);
+                CreatePart(torso, "BreastRight", new Vector3(0.34f, 0.25f, 0f), 0f, sprites["BreastRight"], 15, BodyZone.ChestRight, new Vector2(0.72f, 0.72f), true);
+                CreateChild(torso, "ChestAnchor", new Vector3(0f, 0.22f, 0f));
+
+                Transform neck = CreateZoneNode(torso, "Neck", new Vector3(0f, 1.10f, 0f), BodyZone.Neck, new Vector2(0.45f, 0.45f), false);
+                Transform head = CreatePart(neck, "Head", new Vector3(0f, 0.65f, 0f), 0f, sprites["Head"], 18, BodyZone.Head, new Vector2(1.05f, 1.25f), true);
+                CreateSpriteOnly(head, "Hair", new Vector3(0f, 0.08f, 0f), sprites["Hair"], 16);
+                CreatePart(head, "FaceBase", new Vector3(0f, -0.02f, 0f), 0f, sprites["FaceBase"], 20, BodyZone.Face, new Vector2(0.90f, 1.05f), true);
+                CreateZoneNode(head, "EyesZone", new Vector3(0f, 0.08f, 0f), BodyZone.Eyes, new Vector2(0.65f, 0.24f), false);
+                CreateZoneNode(head, "MouthZone", new Vector3(0f, -0.24f, 0f), BodyZone.Mouth, new Vector2(0.38f, 0.22f), false);
+                CreateChild(head, "HeadVfxAnchor", new Vector3(0f, 0.35f, 0f));
+                CreateChild(head, "MouthAnchor", new Vector3(0f, -0.24f, 0f));
+                CreateChild(head, "NostrilAnchor", new Vector3(0f, -0.06f, 0f));
+
+                CreatePart(torso, "ArmLeft", new Vector3(-1.25f, 1.25f, 0f), 42f, sprites["ArmLeft"], 8, BodyZone.ArmLeft, new Vector2(0.48f, 2.45f), false);
+                CreatePart(torso, "ArmRight", new Vector3(1.25f, 1.25f, 0f), -42f, sprites["ArmRight"], 8, BodyZone.ArmRight, new Vector2(0.48f, 2.45f), false);
+
+                Transform crotch = CreatePart(pelvis, "Crotch", new Vector3(0f, -0.25f, 0f), 0f, sprites["Crotch"], 11, BodyZone.Crotch, new Vector2(1.05f, 0.85f), true);
+                CreateChild(crotch, "CrotchAnchor", new Vector3(0f, -0.08f, 0f));
+
+                CreatePart(pelvis, "LegLeft", new Vector3(-0.72f, -1.95f, 0f), -14f, sprites["LegLeft"], 7, BodyZone.LegLeft, new Vector2(0.70f, 3.45f), false);
+                CreatePart(pelvis, "LegRight", new Vector3(0.72f, -1.95f, 0f), 14f, sprites["LegRight"], 7, BodyZone.LegRight, new Vector2(0.70f, 3.45f), false);
+
+                Transform ikAnchors = CreateChild(root.transform, "IkAnchors", Vector3.zero);
+                CreateChild(ikAnchors, "IkAnchor_HandL", new Vector3(-2.15f, 3.35f, 0f));
+                CreateChild(ikAnchors, "IkAnchor_HandR", new Vector3(2.15f, 3.35f, 0f));
+                CreateChild(ikAnchors, "IkAnchor_FootL", new Vector3(-1.20f, -3.95f, 0f));
+                CreateChild(ikAnchors, "IkAnchor_FootR", new Vector3(1.20f, -3.95f, 0f));
+
+                return PrefabUtility.SaveAsPrefabAsset(root, PrefabAssetPath);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void CreateOrUpdateMainScene(PoseProfileData profile, GameObject posePrefab)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            camGo.transform.position = new Vector3(0f, 0f, -10f);
+            var cam = camGo.AddComponent<UnityEngine.Camera>();
+            cam.orthographic = true;
+            cam.backgroundColor = new Color(0.10f, 0.08f, 0.12f, 1f);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            camGo.AddComponent<AudioListener>();
+            camGo.AddComponent<UniversalAdditionalCameraData>();
+            var rig = camGo.AddComponent<CameraRigController>();
+            rig.SetProfile(profile, snapToFull: true);
+
+            var lightGo = new GameObject("Global Light 2D");
+            var light2D = lightGo.AddComponent<Light2D>();
+            light2D.lightType = Light2D.LightType.Global;
+            light2D.intensity = 1f;
+            light2D.color = Color.white;
+
+            if (posePrefab != null)
+            {
+                PrefabUtility.InstantiatePrefab(posePrefab, scene);
+            }
+
+            EditorSceneManager.SaveScene(scene, SceneAssetPath);
+        }
+
+        private static Transform CreateChild(Transform parent, string name, Vector3 localPos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            return go.transform;
+        }
+
+        private static Transform CreateSpriteOnly(Transform parent, string name, Vector3 localPos, Sprite sprite, int sortingOrder)
+        {
+            Transform tr = CreateChild(parent, name, localPos);
+            var sr = tr.gameObject.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = sortingOrder;
+            return tr;
+        }
+
+        private static Transform CreateZoneNode(Transform parent, string name, Vector3 localPos, BodyZone zone, Vector2 size, bool circle)
+        {
+            Transform tr = CreateChild(parent, name, localPos);
+            AttachHitbox(tr.gameObject, zone, size, circle);
+            return tr;
+        }
+
+        private static Transform CreatePart(Transform parent, string name, Vector3 localPos, float rotZ, Sprite sprite, int sortingOrder, BodyZone zone, Vector2 colliderSize, bool circle)
+        {
+            Transform tr = CreateSpriteOnly(parent, name, localPos, sprite, sortingOrder);
+            tr.localRotation = Quaternion.Euler(0f, 0f, rotZ);
+            AttachHitbox(tr.gameObject, zone, colliderSize, circle);
+            return tr;
+        }
+
+        private static void AttachHitbox(GameObject go, BodyZone zone, Vector2 size, bool circle)
+        {
+            if (circle)
+            {
+                var col = go.AddComponent<CircleCollider2D>();
+                col.radius = Mathf.Min(size.x, size.y) * 0.5f;
+            }
+            else
+            {
+                var col = go.AddComponent<BoxCollider2D>();
+                col.size = size;
+            }
+
+            var hitbox = go.AddComponent<BodyZoneHitbox>();
+            hitbox.Zone = zone;
+        }
+
+        private static void EnsureFolder(string assetFolderPath)
+        {
+            string[] parts = assetFolderPath.Split('/');
+            string current = parts[0];
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = current + "/" + parts[i];
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                }
+                current = next;
+            }
+        }
+
+        private static string ToAbsolutePath(string assetPath)
+        {
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            return Path.Combine(projectRoot, assetPath.Replace('/', Path.DirectorySeparatorChar));
+        }
+    }
+}

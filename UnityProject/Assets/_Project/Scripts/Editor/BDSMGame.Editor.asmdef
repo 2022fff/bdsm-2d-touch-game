@@ -3,7 +3,9 @@
   "rootNamespace": "BDSMGame.Editor",
   "references": [
     "BDSMGame.Core",
-    "BDSMGame.Runtime"
+    "BDSMGame.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Universal.2D.Runtime"
   ],
   "includePlatforms": [
     "Editor"
