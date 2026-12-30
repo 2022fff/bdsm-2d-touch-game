@@ -42,6 +42,7 @@ namespace BDSMGame.Runtime.VFX
         private static readonly int PinchVectorId = Shader.PropertyToID("_PinchVector");
 
         [SerializeField] private SpriteRenderer[] skinRenderers;
+        [SerializeField] private SpriteRenderer[] lipRenderers;
         [SerializeField] private SpriteRenderer expressionRenderer;
         [SerializeField] private ExpressionSpriteEntry[] expressionSprites;
         [SerializeField] private Transform mouthAnchor;
@@ -79,8 +80,10 @@ namespace BDSMGame.Runtime.VFX
             nostrilAnchor = null;
             expressionRenderer = null;
             skinRenderers = Array.Empty<SpriteRenderer>();
+            lipRenderers = Array.Empty<SpriteRenderer>();
 
             var skinList = new List<SpriteRenderer>();
+            var lipList = new List<SpriteRenderer>();
             Transform[] all = poseRoot.GetComponentsInChildren<Transform>(true);
             for (int i = 0; i < all.Length; i++)
             {
@@ -91,13 +94,32 @@ namespace BDSMGame.Runtime.VFX
                 else if (n == "FaceBase") expressionRenderer = tr.GetComponent<SpriteRenderer>();
 
                 var sr = tr.GetComponent<SpriteRenderer>();
-                if (sr != null && !IsExcludedFromSkin(n))
+                if (sr == null)
+                {
+                    continue;
+                }
+
+                if (n == "UpperLip" || n == "LowerLip")
+                {
+                    lipList.Add(sr);
+                }
+                else if (!IsExcludedFromSkin(n))
                 {
                     skinList.Add(sr);
                 }
             }
 
             skinRenderers = skinList.ToArray();
+            lipRenderers = lipList.ToArray();
+        }
+
+        private static bool IsFaceSkinRenderer(string n)
+        {
+            return n == "Head"
+                || n == "FaceBase"
+                || n == "Jaw"
+                || n == "EyelidL"
+                || n == "EyelidR";
         }
 
         private static bool IsExcludedFromSkin(string n)
@@ -109,6 +131,8 @@ namespace BDSMGame.Runtime.VFX
                 || n == "MouthInterior"
                 || n == "Tongue"
                 || n == "FaceFlushOverlay"
+                || n == "UpperLip"
+                || n == "LowerLip"
                 || n.StartsWith("EyeWhite", StringComparison.Ordinal)
                 || n.StartsWith("Pupil", StringComparison.Ordinal)
                 || n.StartsWith("EyeHighlight", StringComparison.Ordinal)
@@ -201,7 +225,9 @@ namespace BDSMGame.Runtime.VFX
 
         private void UpdateSkinMaterial(in PhysiologySnapshot phys, ResidueManager residue)
         {
-            if (skinRenderers == null || skinRenderers.Length == 0)
+            bool hasSkin = skinRenderers != null && skinRenderers.Length > 0;
+            bool hasLips = lipRenderers != null && lipRenderers.Length > 0;
+            if (!hasSkin && !hasLips)
             {
                 return;
             }
@@ -226,26 +252,48 @@ namespace BDSMGame.Runtime.VFX
             float bodyResidue = Mathf.Clamp01(Mathf.Max(bodySweat, Mathf.Max(bodyMucus, bodyLoveJuice)));
             float peakWhip = GetPeakWhipMark();
 
-            for (int i = 0; i < skinRenderers.Length; i++)
+            if (hasSkin)
             {
-                SpriteRenderer sr = skinRenderers[i];
-                if (sr == null)
+                for (int i = 0; i < skinRenderers.Length; i++)
                 {
-                    continue;
-                }
+                    SpriteRenderer sr = skinRenderers[i];
+                    if (sr == null)
+                    {
+                        continue;
+                    }
 
-                sr.GetPropertyBlock(_mpb);
-                _mpb.SetFloat(BlushAmountId, blush);
-                _mpb.SetFloat(CyanosisTintId, cyanosis);
-                _mpb.SetFloat(FaceFlushAmountId, _faceFlush);
-                _mpb.SetFloat(FacePallorAmountId, _facePallor);
-                _mpb.SetFloat(LipCyanosisAmountId, _lipCyanosis);
-                _mpb.SetFloat(SweatGlossId, sweatGloss);
-                _mpb.SetFloat(BodyResidueAmountId, bodyResidue);
-                _mpb.SetFloat(WhipMarkAmountId, peakWhip);
-                _mpb.SetVector(PinchCenterId, new Vector4(_pinchCenter.x, _pinchCenter.y, 0f, 0f));
-                _mpb.SetVector(PinchVectorId, new Vector4(_pinchVector.x, _pinchVector.y, 0f, 0f));
-                sr.SetPropertyBlock(_mpb);
+                    bool isFace = IsFaceSkinRenderer(sr.name);
+                    sr.GetPropertyBlock(_mpb);
+                    _mpb.SetFloat(BlushAmountId, blush);
+                    _mpb.SetFloat(CyanosisTintId, cyanosis);
+                    _mpb.SetFloat(FaceFlushAmountId, isFace ? _faceFlush : 0f);
+                    _mpb.SetFloat(FacePallorAmountId, isFace ? _facePallor : 0f);
+                    _mpb.SetFloat(LipCyanosisAmountId, 0f);
+                    _mpb.SetFloat(SweatGlossId, sweatGloss);
+                    _mpb.SetFloat(BodyResidueAmountId, bodyResidue);
+                    _mpb.SetFloat(WhipMarkAmountId, peakWhip);
+                    _mpb.SetVector(PinchCenterId, new Vector4(_pinchCenter.x, _pinchCenter.y, 0f, 0f));
+                    _mpb.SetVector(PinchVectorId, new Vector4(_pinchVector.x, _pinchVector.y, 0f, 0f));
+                    sr.SetPropertyBlock(_mpb);
+                }
+            }
+
+            if (hasLips)
+            {
+                for (int i = 0; i < lipRenderers.Length; i++)
+                {
+                    SpriteRenderer lip = lipRenderers[i];
+                    if (lip == null)
+                    {
+                        continue;
+                    }
+
+                    lip.GetPropertyBlock(_mpb);
+                    _mpb.SetFloat(FaceFlushAmountId, 0f);
+                    _mpb.SetFloat(FacePallorAmountId, 0f);
+                    _mpb.SetFloat(LipCyanosisAmountId, _lipCyanosis);
+                    lip.SetPropertyBlock(_mpb);
+                }
             }
         }
 

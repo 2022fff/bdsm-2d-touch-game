@@ -353,16 +353,35 @@ namespace BDSMGame.Tests.EditMode
             {
                 var vfx = host.AddComponent<AdultVfxController>();
                 vfx.BindRig(instance.transform);
-                vfx.SetFaceTone(0.72f, 0.44f, 0.61f);
+                vfx.SetFaceTone(0.8f, 0.7f, 0.9f);
                 vfx.TickVfx(0.016f, MakeSnapshot(arousal: 85f, asphyxiation: 70f), null, null, null);
 
                 var mpb = new MaterialPropertyBlock();
                 var faceBaseSr = instance.GetComponentsInChildren<Transform>(true)
                     .First(t => t.name == "FaceBase").GetComponent<SpriteRenderer>();
                 faceBaseSr.GetPropertyBlock(mpb);
-                Assert.That(mpb.GetFloat("_FaceFlushAmount"), Is.EqualTo(0.72f).Within(1e-4f));
-                Assert.That(mpb.GetFloat("_FacePallorAmount"), Is.EqualTo(0.44f).Within(1e-4f));
-                Assert.That(mpb.GetFloat("_LipCyanosisAmount"), Is.EqualTo(0.61f).Within(1e-4f));
+                Assert.That(mpb.GetFloat("_FaceFlushAmount"), Is.EqualTo(0.8f).Within(1e-4f));
+                Assert.That(mpb.GetFloat("_FacePallorAmount"), Is.EqualTo(0.7f).Within(1e-4f));
+                Assert.That(mpb.GetFloat("_LipCyanosisAmount"), Is.EqualTo(0f).Within(1e-5f));
+
+                var torsoSr = instance.GetComponentsInChildren<Transform>(true)
+                    .First(t => t.name == "Torso").GetComponent<SpriteRenderer>();
+                torsoSr.GetPropertyBlock(mpb);
+                Assert.That(mpb.GetFloat("_BlushAmount"), Is.GreaterThan(0f));
+                Assert.That(mpb.GetFloat("_FaceFlushAmount"), Is.EqualTo(0f).Within(1e-5f));
+                Assert.That(mpb.GetFloat("_FacePallorAmount"), Is.EqualTo(0f).Within(1e-5f));
+                Assert.That(mpb.GetFloat("_LipCyanosisAmount"), Is.EqualTo(0f).Within(1e-5f));
+
+                foreach (string lipName in new[] { "UpperLip", "LowerLip" })
+                {
+                    var lipSr = instance.GetComponentsInChildren<Transform>(true)
+                        .First(t => t.name == lipName).GetComponent<SpriteRenderer>();
+                    lipSr.GetPropertyBlock(mpb);
+                    Assert.That(mpb.GetFloat("_LipCyanosisAmount"), Is.EqualTo(0.9f).Within(1e-4f));
+                    Assert.That(mpb.GetFloat("_FaceFlushAmount"), Is.EqualTo(0f).Within(1e-5f));
+                    Assert.That(mpb.GetFloat("_FacePallorAmount"), Is.EqualTo(0f).Within(1e-5f));
+                    Assert.That(mpb.GetFloat("_BlushAmount"), Is.EqualTo(0f).Within(1e-5f));
+                }
 
                 string[] excludedOverlays = { "EyeWhiteL", "PupilL", "EyeHighlightL", "BrowL", "MouthInterior", "Tongue", "FaceFlushOverlay" };
                 foreach (string name in excludedOverlays)
@@ -372,6 +391,8 @@ namespace BDSMGame.Tests.EditMode
                     sr.GetPropertyBlock(mpb);
                     Assert.That(mpb.GetFloat("_BlushAmount"), Is.EqualTo(0f).Within(1e-5f), $"{name} should not receive skin _BlushAmount");
                     Assert.That(mpb.GetFloat("_FaceFlushAmount"), Is.EqualTo(0f).Within(1e-5f), $"{name} should not receive skin _FaceFlushAmount");
+                    Assert.That(mpb.GetFloat("_FacePallorAmount"), Is.EqualTo(0f).Within(1e-5f), $"{name} should not receive skin _FacePallorAmount");
+                    Assert.That(mpb.GetFloat("_LipCyanosisAmount"), Is.EqualTo(0f).Within(1e-5f), $"{name} should not receive skin _LipCyanosisAmount");
                 }
             }
             finally
