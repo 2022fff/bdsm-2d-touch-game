@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BDSMGame.Core.Equipment;
 using BDSMGame.Core.Physiology;
 using BDSMGame.Core.Residue;
+using BDSMGame.Runtime.VFX;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -181,6 +182,65 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(ShaderUtil.ShaderHasError(skin), Is.False, "BDSMGame/CharacterSkin2D has shader compile errors");
             Assert.That(ShaderUtil.ShaderHasError(garment), Is.False, "BDSMGame/Garment2D has shader compile errors");
             Assert.That(ShaderUtil.ShaderHasError(mucus), Is.False, "BDSMGame/MucusStrand2D has shader compile errors");
+        }
+
+        [Test]
+        public void AdultVfxController_NormalizesPhysiology0To100Scale_ForSkinShaderProperties()
+        {
+            var go = new GameObject("VfxTest");
+            _createdObjects.Add(go);
+            var sr = go.AddComponent<SpriteRenderer>();
+            var vfx = go.AddComponent<AdultVfxController>();
+            vfx.SetSkinRenderers(sr);
+
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var residue = new ResidueManager();
+            var mpb = new MaterialPropertyBlock();
+
+            var resting = new PhysiologySnapshot(
+                arousal: 5f,
+                edgeTension: 0f,
+                edgeCount: 0,
+                breathingIntensity: 10f,
+                airflowCapacity: 1f,
+                asphyxiation: 5f,
+                effectiveSensitivity: 1f,
+                climaxRemainingSeconds: 0f,
+                climaxIntensity: 0f,
+                arousalState: ArousalState.Calm,
+                consciousnessState: ConsciousnessState.Normal,
+                isBegging: false,
+                breathingPhaseRad: 0f,
+                gagTriggeredThisStep: false);
+
+            vfx.TickVfx(0.016f, resting, equip, masks, residue);
+            sr.GetPropertyBlock(mpb);
+            Assert.That(mpb.GetFloat("_BlushAmount"), Is.GreaterThan(0f).And.LessThan(0.2f));
+            Assert.That(mpb.GetFloat("_CyanosisTint"), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(mpb.GetFloat("_SweatGloss"), Is.GreaterThan(0f).And.LessThan(0.2f));
+
+            var highState = new PhysiologySnapshot(
+                arousal: 85f,
+                edgeTension: 40f,
+                edgeCount: 1,
+                breathingIntensity: 90f,
+                airflowCapacity: 0.2f,
+                asphyxiation: 80f,
+                effectiveSensitivity: 1.3f,
+                climaxRemainingSeconds: 0f,
+                climaxIntensity: 0f,
+                arousalState: ArousalState.EdgeZone,
+                consciousnessState: ConsciousnessState.Struggling,
+                isBegging: false,
+                breathingPhaseRad: 1f,
+                gagTriggeredThisStep: false);
+
+            vfx.TickVfx(0.016f, highState, equip, masks, residue);
+            sr.GetPropertyBlock(mpb);
+            Assert.That(mpb.GetFloat("_BlushAmount"), Is.GreaterThan(0.5f).And.LessThan(1f));
+            Assert.That(mpb.GetFloat("_CyanosisTint"), Is.GreaterThan(0.5f).And.LessThan(1f));
+            Assert.That(mpb.GetFloat("_SweatGloss"), Is.GreaterThan(0.25f).And.LessThan(1f));
         }
     }
 }

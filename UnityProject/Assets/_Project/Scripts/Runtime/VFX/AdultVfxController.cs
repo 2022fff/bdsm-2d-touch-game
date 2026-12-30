@@ -61,6 +61,8 @@ namespace BDSMGame.Runtime.VFX
         public ExpressionState CurrentExpression { get; private set; } = ExpressionState.Normal;
         public int SnapBurstCount { get; private set; }
 
+        public void SetSkinRenderers(params SpriteRenderer[] renderers) => skinRenderers = renderers;
+
         public void SetPinchDeform(Vector2 uvCenter, Vector2 vector)
         {
             _pinchCenter = uvCenter;
@@ -150,14 +152,18 @@ namespace BDSMGame.Runtime.VFX
                 _mpb = new MaterialPropertyBlock();
             }
 
-            float blush = Mathf.Clamp01(phys.Arousal * 0.85f + phys.ClimaxIntensity * 0.35f + (phys.IsBegging ? 0.15f : 0f));
-            float cyanosis = Mathf.Clamp01((phys.Asphyxiation - 0.35f) / 0.65f);
+            float arousal01 = Mathf.Clamp01(phys.Arousal / 100f);
+            float asphyxiation01 = Mathf.Clamp01(phys.Asphyxiation / 100f);
+            float breathing01 = Mathf.Clamp01(phys.BreathingIntensity / 100f);
+
+            float blush = Mathf.Clamp01(arousal01 * 0.85f + phys.ClimaxIntensity * 0.35f + (phys.IsBegging ? 0.15f : 0f));
+            float cyanosis = Mathf.Clamp01((asphyxiation01 - 0.35f) / 0.65f);
 
             float bodySweat = residue != null ? residue.GetTotalResidue(ResidueTarget.Body, ResidueKind.Sweat) : 0f;
             float bodyMucus = residue != null ? residue.GetTotalResidue(ResidueTarget.Body, ResidueKind.Mucus) : 0f;
             float bodyLoveJuice = residue != null ? residue.GetTotalResidue(ResidueTarget.Body, ResidueKind.LoveJuice) : 0f;
 
-            float sweatGloss = Mathf.Clamp01(Mathf.Max(bodySweat, phys.BreathingIntensity * 0.35f));
+            float sweatGloss = Mathf.Clamp01(Mathf.Max(bodySweat, breathing01 * 0.35f));
             float bodyResidue = Mathf.Clamp01(Mathf.Max(bodySweat, Mathf.Max(bodyMucus, bodyLoveJuice)));
             float peakWhip = GetPeakWhipMark();
 
