@@ -30,6 +30,7 @@ namespace BDSMGame.Runtime.Toys
         private float _pendingImpactStimulus;
         private Vector3 _insertionVisualRestLocalPos;
         private bool _hasInsertionRestPos;
+        private bool _rightBreathHoldActive;
 
         public ToyInteractionEngine Engine => _engine;
         public BodyZone? HoveredZone { get; private set; }
@@ -38,6 +39,12 @@ namespace BDSMGame.Runtime.Toys
         public float CurrentCursorSpeed { get; private set; }
         public bool BreathCoverToggled { get; private set; }
         public bool ExternalTickDriven { get; set; }
+        public bool IsRightHoldBreathCoverActive =>
+            _rightBreathHoldActive
+            || (_engine?.ActiveToy != null
+                && _engine.ActiveToy.Category == ToyCategory.BareHand
+                && HoveredZone.HasValue
+                && IsAirwayZone(HoveredZone.Value));
 
         public void Initialize(
             ToyInteractionEngine engine,
@@ -150,6 +157,7 @@ namespace BDSMGame.Runtime.Toys
             UpdatePinchWarp(dt, isBareHand && leftDown, hoveredHitbox, worldDelta);
 
             bool rightBreathHold = isBareHand && rightDown && HoveredZone.HasValue && IsAirwayZone(HoveredZone.Value);
+            _rightBreathHoldActive = rightBreathHold;
             bool isHoldingBreathCover = BreathCoverToggled || rightBreathHold;
 
             bool isPresentingNearEyes = !pointerOverUi

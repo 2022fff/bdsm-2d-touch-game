@@ -1,5 +1,7 @@
+using System;
 using BDSMGame.Core.Poses;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace BDSMGame.Runtime.Camera
@@ -22,6 +24,7 @@ namespace BDSMGame.Runtime.Camera
         public float TargetOrthoSize => targetOrthoSize;
         public Vector2 TargetPosition => targetPosition;
         public Vector2 PanBounds => panBounds;
+        public Func<bool> SuppressRightDragPan { get; set; }
 
         private void Awake()
         {
@@ -41,8 +44,9 @@ namespace BDSMGame.Runtime.Camera
         {
             EnsureCamera();
 
+            bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             var mouse = Mouse.current;
-            if (mouse != null)
+            if (mouse != null && !pointerOverUi)
             {
                 float scrollY = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(scrollY) > 0.01f)
@@ -50,7 +54,8 @@ namespace BDSMGame.Runtime.Camera
                     ZoomBy(-scrollY * wheelZoomSensitivity);
                 }
 
-                if (mouse.rightButton.isPressed || mouse.middleButton.isPressed)
+                bool allowRightPan = mouse.rightButton.isPressed && (SuppressRightDragPan == null || !SuppressRightDragPan());
+                if (mouse.middleButton.isPressed || allowRightPan)
                 {
                     Vector2 screenDelta = mouse.delta.ReadValue();
                     if (screenDelta.sqrMagnitude > 0f)

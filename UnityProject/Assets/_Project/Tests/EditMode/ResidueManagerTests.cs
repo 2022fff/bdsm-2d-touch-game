@@ -242,5 +242,56 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(mpb.GetFloat("_CyanosisTint"), Is.GreaterThan(0.5f).And.LessThan(1f));
             Assert.That(mpb.GetFloat("_SweatGloss"), Is.GreaterThan(0.25f).And.LessThan(1f));
         }
+
+        [Test]
+        public void AdultVfxController_PushingHalfOffMaskBackOn_DoesNotFireSnapBurst()
+        {
+            var go = new GameObject("VfxMucusTest");
+            _createdObjects.Add(go);
+            var vfx = go.AddComponent<AdultVfxController>();
+
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var residue = new ResidueManager();
+            var mask = CreateMask("mask_mucus_pushback");
+
+            masks.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, TubeRoutingMode.InternalOnly);
+            masks.EquipMask(mask, animate: false);
+
+            var resting = new PhysiologySnapshot(
+                arousal: 10f,
+                edgeTension: 0f,
+                edgeCount: 0,
+                breathingIntensity: 15f,
+                airflowCapacity: 0.7f,
+                asphyxiation: 0f,
+                effectiveSensitivity: 1f,
+                climaxRemainingSeconds: 0f,
+                climaxIntensity: 0f,
+                arousalState: ArousalState.Calm,
+                consciousnessState: ConsciousnessState.Normal,
+                isBegging: false,
+                breathingPhaseRad: 0f,
+                gagTriggeredThisStep: false);
+
+            // Pull half-off past 0.5 stretch, then push back onto the face -> must NOT snap
+            equip.SetDragProgress(EquipSlot.HoodMask, 0.65f);
+            Assert.That(masks.IsMucusStrandActive, Is.True);
+            Assert.That(masks.MucusStrandStretch, Is.GreaterThan(0.5f));
+            vfx.TickVfx(0.016f, resting, equip, masks, residue);
+            Assert.That(vfx.SnapBurstCount, Is.EqualTo(0));
+
+            equip.SetDragProgress(EquipSlot.HoodMask, 0f);
+            Assert.That(masks.IsMucusStrandActive, Is.False);
+            vfx.TickVfx(0.016f, resting, equip, masks, residue);
+            Assert.That(vfx.SnapBurstCount, Is.EqualTo(0));
+
+            // Pulling past the 0.85 snap threshold still triggers exactly one snap burst
+            equip.SetDragProgress(EquipSlot.HoodMask, 0.65f);
+            vfx.TickVfx(0.016f, resting, equip, masks, residue);
+            equip.SetDragProgress(EquipSlot.HoodMask, 0.90f);
+            vfx.TickVfx(0.016f, resting, equip, masks, residue);
+            Assert.That(vfx.SnapBurstCount, Is.EqualTo(1));
+        }
     }
 }

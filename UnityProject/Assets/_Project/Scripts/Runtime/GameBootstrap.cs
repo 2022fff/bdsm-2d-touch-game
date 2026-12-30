@@ -106,6 +106,10 @@ namespace BDSMGame.Runtime
         private void OnDestroy()
         {
             UnsubscribeCoreEvents();
+            if (cameraRig != null)
+            {
+                cameraRig.SuppressRightDragPan = null;
+            }
             for (int i = 0; i < _ownedAssets.Count; i++)
             {
                 if (_ownedAssets[i] == null)
@@ -169,6 +173,11 @@ namespace BDSMGame.Runtime
                     garmentVisuals,
                     vfxController,
                     audioController);
+            }
+
+            if (cameraRig != null && toyToolController != null)
+            {
+                cameraRig.SuppressRightDragPan = () => toyToolController.IsRightHoldBreathCoverActive;
             }
 
             if (activePoseProfile != null || activePoseRoot != null)
@@ -411,6 +420,7 @@ namespace BDSMGame.Runtime
         private void HandleBeggingPulse(float intensity01)
         {
             bool unconscious = Physiology.Current.ConsciousnessState == ConsciousnessState.Unconscious;
+            audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.Begging, unconscious);
             if (BeggingSubtitlesEnabled && !unconscious)
             {
@@ -423,6 +433,7 @@ namespace BDSMGame.Runtime
             float clamped = Mathf.Clamp01(intensity01);
             _gagPulse = Mathf.Max(_gagPulse, clamped);
             Residue.Accumulate(BodyZone.Mouth, ResidueKind.Mucus, 0.12f * Mathf.Max(0.3f, clamped), Equipment, MaskSystem);
+            audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.AutonomousGag, Physiology.Current.ConsciousnessState == ConsciousnessState.Unconscious);
         }
 
@@ -430,11 +441,13 @@ namespace BDSMGame.Runtime
         {
             Residue.Accumulate(BodyZone.Crotch, ResidueKind.LoveJuice, 0.35f, Equipment, MaskSystem);
             Residue.Accumulate(BodyZone.Torso, ResidueKind.Sweat, 0.25f, Equipment, MaskSystem);
+            audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.Climax, Physiology.Current.ConsciousnessState == ConsciousnessState.Unconscious);
         }
 
         private void HandleRecoveredConsciousness()
         {
+            audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.RecoveryGasp, false);
         }
 
@@ -442,6 +455,7 @@ namespace BDSMGame.Runtime
         {
             _insertionReflexPulse = 1f;
             Residue.Accumulate(BodyZone.Mouth, ResidueKind.Mucus, 0.15f, Equipment, MaskSystem);
+            audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.InsertionGag, Physiology.Current.ConsciousnessState == ConsciousnessState.Unconscious);
         }
 
@@ -456,10 +470,11 @@ namespace BDSMGame.Runtime
             float baseRate = Toys.ActiveToy != null && Toys.ActiveToy.Category == ToyCategory.Impact
                 ? Toys.ActiveToy.BaseStimulationRate
                 : 16f;
-            float scale = Mathf.Max(0.25f, whipMarkIntensity);
-            Physiology.ApplyInstantStimulus(baseRate * scale, 10f * scale);
+            float exposureMult = ToyInteractionEngine.GetExposureMultiplier(Equipment.GetZoneExposure(zone));
+            Physiology.ApplyInstantStimulus(baseRate * exposureMult, 10f * exposureMult);
             vfxController?.AddWhipMark(zone, whipMarkIntensity);
             audioController?.PlayOneShotSfx("whip_hit", Mathf.Clamp01(0.55f + whipMarkIntensity * 0.45f));
+            audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.ScreamImpact, Physiology.Current.ConsciousnessState == ConsciousnessState.Unconscious);
         }
 

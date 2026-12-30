@@ -56,7 +56,6 @@ namespace BDSMGame.Runtime.VFX
         private Vector2 _pinchVector;
         private float _gagExpressionHoldTimer;
         private bool _wasMucusActive;
-        private float _lastMucusStretch;
 
         public ExpressionState CurrentExpression { get; private set; } = ExpressionState.Normal;
         public int SnapBurstCount { get; private set; }
@@ -302,7 +301,7 @@ namespace BDSMGame.Runtime.VFX
             if (_wasMucusActive && !active)
             {
                 float hoodProgress = equip != null ? equip.GetSlot(EquipSlot.HoodMask).Progress : 1f;
-                if (hoodProgress > 0.85f || _lastMucusStretch > 0.5f)
+                if (hoodProgress > 0.85f)
                 {
                     SnapBurstCount++;
                     if (mucusDropletBurst != null)
@@ -313,7 +312,6 @@ namespace BDSMGame.Runtime.VFX
             }
 
             _wasMucusActive = active;
-            _lastMucusStretch = stretch;
 
             if (mucusStrandRenderer == null)
             {

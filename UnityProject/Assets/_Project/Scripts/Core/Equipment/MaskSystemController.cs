@@ -155,7 +155,10 @@ namespace BDSMGame.Core.Equipment
 
                 if (mask != null)
                 {
-                    airflow = mask.HasAirValve ? mask.BaseAirflow * AirValveOpen : mask.BaseAirflow;
+                    bool valveControlsFlow = mask.HasAirValve
+                        || NasalAttachment == MaskNasalAttachment.NasalBreathingTube
+                        || MouthInteriorAttachment == MaskMouthInteriorAttachment.BreathingMouthpiece;
+                    airflow = valveControlsFlow ? mask.BaseAirflow * AirValveOpen : mask.BaseAirflow;
                 }
                 else
                 {

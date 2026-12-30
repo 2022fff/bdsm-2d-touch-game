@@ -120,6 +120,8 @@ namespace BDSMGame.Runtime.UI
                 _stateLabel.text = $"{snap.ArousalState} | {snap.ConsciousnessState}{beg}";
             }
 
+            RefreshMaskLabel();
+
             if (_residueLabel != null && _bootstrap != null && _bootstrap.Residue != null)
             {
                 var r = _bootstrap.Residue;
@@ -223,7 +225,8 @@ namespace BDSMGame.Runtime.UI
             RectTransform maskRow = CreateRow(content, 26f);
             AddButton(maskRow, "< Prev", () => CycleMask(-1));
             AddButton(maskRow, "Next >", () => CycleMask(1));
-            AddButton(maskRow, "Unequip", () => { _maskIndex = -1; _bootstrap?.MaskSystem?.UnequipMask(animate: false); RefreshMaskLabel(); });
+            AddButton(maskRow, "Unequip", () => { _maskIndex = -1; _bootstrap?.MaskSystem?.UnequipMask(animate: true); RefreshMaskLabel(); });
+            AddSlider(content, "Mask Half-Off", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetDragProgress(EquipSlot.HoodMask, v));
 
             RectTransform maskColors = CreateRow(content, 24f);
             AddButton(maskColors, "Blk", () => ApplyMaskColor(new Color(0.10f, 0.10f, 0.12f, 1f)));
@@ -395,7 +398,7 @@ namespace BDSMGame.Runtime.UI
 
             int count = _bootstrap.MaskCatalog.Length;
             _maskIndex = (_maskIndex + delta + count) % count;
-            _bootstrap.MaskSystem.EquipMask(_bootstrap.MaskCatalog[_maskIndex], animate: false);
+            _bootstrap.MaskSystem.EquipMask(_bootstrap.MaskCatalog[_maskIndex], animate: true);
             PushMaskColor();
             RefreshMaskLabel();
         }

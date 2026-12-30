@@ -19,6 +19,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
 
 namespace BDSMGame.Tests.EditMode
 {
@@ -291,6 +292,140 @@ namespace BDSMGame.Tests.EditMode
             {
                 EditorSceneManager.CloseScene(scene, removeScene: true);
             }
+        }
+
+        [Test]
+        public void GameBootstrap_SyncsVoiceBankAndDsp_BeforeSameFrameVoiceEvents()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+            MaskItemData kigurumi = bootstrap.MaskCatalog.First(m => m.Category == MaskCategory.Kigurumi);
+            ToyItemData impactToy = bootstrap.ToyCatalog.First(t => t.Category == ToyCategory.Impact);
+            bootstrap.Toys.SelectActiveToy(impactToy);
+
+            // Start unmasked & synced to Clear / None
+            bootstrap.StepFrame(0.016f, 0.016f, edgeLockEnabled: false, reviveRequested: false);
+            Assert.That(bootstrap.Audio.CurrentRoutingState.ActiveVoiceBank, Is.EqualTo(MouthVoiceBankType.Clear));
+            Assert.That(bootstrap.Audio.CurrentRoutingState.ActiveDspPreset, Is.EqualTo(MaskDspPreset.None));
+
+            // Same-frame mask + inner dildo equip followed immediately by an impact voice event (no StepFrame in between)
+            bootstrap.MaskSystem.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, TubeRoutingMode.InternalOnly);
+            bootstrap.MaskSystem.EquipMask(kigurumi, animate: false);
+            bootstrap.Toys.TriggerImpact(BodyZone.Torso, impactToy);
+
+            Assert.That(bootstrap.Audio.CurrentRoutingState.ActiveVoiceBank, Is.EqualTo(MouthVoiceBankType.OralFilled));
+            Assert.That(bootstrap.Audio.CurrentRoutingState.ActiveDspPreset, Is.EqualTo(MaskDspPreset.KigurumiCavityResonance));
+            Assert.That(bootstrap.Audio.VoiceLowPassFilter.cutoffFrequency, Is.EqualTo(1100f).Within(1f));
+            Assert.That(bootstrap.Audio.CurrentVoiceEvent, Is.EqualTo(VoiceEventKind.ScreamImpact));
+
+            // Same-frame unequip followed immediately by an impact voice event resets bank & DSP before playing
+            bootstrap.MaskSystem.UnequipMask(animate: false);
+            bootstrap.Toys.TriggerImpact(BodyZone.Torso, impactToy);
+
+            Assert.That(bootstrap.Audio.CurrentRoutingState.ActiveVoiceBank, Is.EqualTo(MouthVoiceBankType.Clear));
+            Assert.That(bootstrap.Audio.CurrentRoutingState.ActiveDspPreset, Is.EqualTo(MaskDspPreset.None));
+            Assert.That(bootstrap.Audio.VoiceLowPassFilter.cutoffFrequency, Is.EqualTo(22000f).Within(1f));
+        }
+
+        [Test]
+        public void GameBootstrap_ImpactStimulus_UsesExposureScaledBaseRate_EvenWhenWhipMarkIsZero()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+            var softImpact = Track(ToyItemData.CreateRuntime(
+                "impact_soft_slap",
+                "Soft Slap",
+                ToyCategory.Impact,
+                baseStimRate: 20f,
+                whipMark: 0f));
+
+            bootstrap.Toys.SelectActiveToy(softImpact);
+            bootstrap.Toys.TriggerImpact(BodyZone.Torso, softImpact);
+
+            Assert.That(bootstrap.Physiology.Current.Arousal, Is.EqualTo(20f).Within(0.01f));
+            Assert.That(bootstrap.Physiology.Current.BreathingIntensity, Is.EqualTo(10f).Within(0.01f));
+            Assert.That(bootstrap.Vfx.GetWhipMarkIntensity(BodyZone.Torso), Is.EqualTo(0f).Within(0.0001f));
+
+            OutfitItemData suit = bootstrap.OutfitCatalog.First(o => o.Slot == EquipSlot.BaseSuit);
+            bootstrap.Equipment.SetSuitMaterial(SuitMaterialType.Latex);
+            bootstrap.Equipment.Equip(EquipSlot.BaseSuit, suit, animate: false);
+            bootstrap.StepFrame(0.016f, 0.016f, edgeLockEnabled: false, reviveRequested: false);
+
+            float arousalBefore = bootstrap.Physiology.Current.Arousal;
+            float breathBefore = bootstrap.Physiology.Current.BreathingIntensity;
+            float sensitivity = bootstrap.Physiology.Current.EffectiveSensitivity;
+            float expectedExposure = ToyInteractionEngine.GetExposureMultiplier(ExposureLevel.LatexCovered);
+
+            bootstrap.Toys.TriggerImpact(BodyZone.Torso, softImpact);
+
+            Assert.That(
+                bootstrap.Physiology.Current.Arousal - arousalBefore,
+                Is.EqualTo(20f * expectedExposure * sensitivity).Within(0.05f));
+            Assert.That(
+                bootstrap.Physiology.Current.BreathingIntensity - breathBefore,
+                Is.EqualTo(10f * expectedExposure).Within(0.05f));
+            Assert.That(bootstrap.Vfx.GetWhipMarkIntensity(BodyZone.Torso), Is.EqualTo(0f).Within(0.0001f));
+        }
+
+        [Test]
+        public void GameHudController_ExposesMaskHalfOffSlider_AndAnimatesMaskTransitions()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+            bootstrap.MaskSystem.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, TubeRoutingMode.InternalOnly);
+
+            int insertionReflexCount = 0;
+            int mucusSnapCount = 0;
+            bootstrap.MaskSystem.OnInsertionReflex += (_, _) => insertionReflexCount++;
+            bootstrap.MaskSystem.OnMucusStrandSnapped += () => mucusSnapCount++;
+
+            Slider halfOffSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true)
+                .FirstOrDefault(s => s.gameObject.name == "Slider_Mask Half-Off");
+            Assert.That(halfOffSlider, Is.Not.Null, "HUD must expose a Mask Half-Off slider.");
+            Assert.That(halfOffSlider.minValue, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(halfOffSlider.maxValue, Is.EqualTo(1f).Within(0.0001f));
+
+            Button nextMaskBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true)
+                .FirstOrDefault(b => b.gameObject.name == "Btn_Next >");
+            Button unequipMaskBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true)
+                .FirstOrDefault(b => b.gameObject.name == "Btn_Unequip");
+            Assert.That(nextMaskBtn, Is.Not.Null);
+            Assert.That(unequipMaskBtn, Is.Not.Null);
+
+            // Clicking Next animates mask equip (Progress starts at 1.0, Target 0.0) and fires insertion reflex
+            nextMaskBtn.onClick.Invoke();
+            Assert.That(bootstrap.Equipment.GetSlot(EquipSlot.HoodMask).Progress, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(bootstrap.Equipment.GetSlot(EquipSlot.HoodMask).TargetProgress, Is.EqualTo(0f).Within(0.001f));
+
+            float time = 0f;
+            for (int i = 0; i < 6; i++)
+            {
+                time += 0.25f;
+                bootstrap.StepFrame(0.25f, time, edgeLockEnabled: false, reviveRequested: false);
+            }
+
+            Assert.That(bootstrap.Equipment.GetSlot(EquipSlot.HoodMask).Progress, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(insertionReflexCount, Is.EqualTo(1));
+
+            // Mask Half-Off slider drives drag progress and activates mucus strand stretch
+            halfOffSlider.value = 0.5f;
+            Assert.That(bootstrap.Equipment.GetSlot(EquipSlot.HoodMask).Progress, Is.EqualTo(0.5f).Within(0.001f));
+            Assert.That(bootstrap.MaskSystem.IsMucusStrandActive, Is.True);
+
+            halfOffSlider.value = 0f;
+            Assert.That(bootstrap.Equipment.GetSlot(EquipSlot.HoodMask).Progress, Is.EqualTo(0f).Within(0.001f));
+
+            // Clicking Unequip animates mask off and fires mucus snap on detach
+            unequipMaskBtn.onClick.Invoke();
+            Assert.That(bootstrap.Equipment.GetSlot(EquipSlot.HoodMask).TargetProgress, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(bootstrap.Equipment.GetSlot(EquipSlot.HoodMask).Progress, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(bootstrap.MaskSystem.ActiveMask, Is.Not.Null);
+
+            for (int i = 0; i < 6; i++)
+            {
+                time += 0.25f;
+                bootstrap.StepFrame(0.25f, time, edgeLockEnabled: false, reviveRequested: false);
+            }
+
+            Assert.That(bootstrap.MaskSystem.ActiveMask, Is.Null);
+            Assert.That(mucusSnapCount, Is.EqualTo(1));
         }
     }
 }

@@ -250,5 +250,31 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(controller.VoiceReverbFilter.reverbLevel, Is.EqualTo(-10000f).Within(1f));
             Assert.That(controller.IsBreathingLoopActive, Is.True);
         }
+
+        [Test]
+        public void DynamicAudioController_SyncRouting_UpdatesVoiceBankAndDspImmediately()
+        {
+            var go = Track(new GameObject("AudioSyncRoutingTest"));
+            var controller = go.AddComponent<DynamicAudioController>();
+
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var kig = CreateMask("kig_sync", MaskCategory.Kigurumi, MaskSubType.KigurumiAnime);
+            var normal = MakeSnapshot(ConsciousnessState.Normal);
+
+            masks.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, TubeRoutingMode.InternalOnly);
+            masks.EquipMask(kig, animate: false);
+
+            controller.SyncRouting(in normal, masks, equip);
+            Assert.That(controller.CurrentRoutingState.ActiveVoiceBank, Is.EqualTo(MouthVoiceBankType.OralFilled));
+            Assert.That(controller.CurrentRoutingState.ActiveDspPreset, Is.EqualTo(MaskDspPreset.KigurumiCavityResonance));
+            Assert.That(controller.VoiceLowPassFilter.cutoffFrequency, Is.EqualTo(1100f).Within(1f));
+
+            masks.UnequipMask(animate: false);
+            controller.SyncRouting(in normal, masks, equip);
+            Assert.That(controller.CurrentRoutingState.ActiveVoiceBank, Is.EqualTo(MouthVoiceBankType.Clear));
+            Assert.That(controller.CurrentRoutingState.ActiveDspPreset, Is.EqualTo(MaskDspPreset.None));
+            Assert.That(controller.VoiceLowPassFilter.cutoffFrequency, Is.EqualTo(22000f).Within(1f));
+        }
     }
 }

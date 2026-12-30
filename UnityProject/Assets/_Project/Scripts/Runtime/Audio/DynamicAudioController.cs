@@ -119,6 +119,16 @@ namespace BDSMGame.Runtime.Audio
             EnsureInitialized();
         }
 
+        public void SyncRouting(in PhysiologySnapshot phys, MaskSystemController mask, EquipmentStateManager equip)
+        {
+            EnsureInitialized();
+
+            AudioRoutingState state = _logic.Resolve(in phys, mask, equip, cursorRubSpeed: 0f);
+            CurrentRoutingState = state;
+            ApplyDsp(state.DspParameters);
+            voiceSource.volume = state.DspParameters.VolumeAttenuation;
+        }
+
         public void TickAudio(
             in PhysiologySnapshot phys,
             MaskSystemController mask,

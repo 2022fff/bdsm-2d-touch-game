@@ -255,5 +255,42 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(countsBySubType[MaskSubType.FemaleWestern], Is.GreaterThanOrEqualTo(2));
             Assert.That(countsBySubType[MaskSubType.FemaleAsian], Is.GreaterThanOrEqualTo(2));
         }
+
+        [Test]
+        public void LatexNasalHoleOnly_WithNasalTube_RestrictsAirflowWhenAirValveClosed()
+        {
+            var equipment = new EquipmentStateManager();
+            var masks = new MaskSystemController(equipment);
+
+            MaskItemData[] catalog = MaskCatalogFactory.CreateDefaultCatalog();
+            MaskItemData nasalHoleMask = null;
+            MaskItemData zentaiHood = null;
+            for (int i = 0; i < catalog.Length; i++)
+            {
+                _createdObjects.Add(catalog[i]);
+                if (catalog[i].SubType == MaskSubType.LatexNasalHoleOnly) nasalHoleMask = catalog[i];
+                if (catalog[i].SubType == MaskSubType.ZentaiFullHood) zentaiHood = catalog[i];
+            }
+
+            Assert.That(nasalHoleMask, Is.Not.Null);
+            Assert.That(nasalHoleMask.HasAirValve, Is.False);
+
+            masks.EquipMask(nasalHoleMask, animate: false);
+            masks.SetInteriorNasal(MaskNasalAttachment.NasalBreathingTube, TubeRoutingMode.External);
+            masks.SetAirValveOpen(1f);
+            float openFlow = masks.ComputeAirflowCapacity();
+            Assert.That(openFlow, Is.GreaterThan(0.25f));
+
+            masks.SetAirValveOpen(0f);
+            Assert.That(masks.ComputeAirflowCapacity(), Is.EqualTo(0f).Within(0.0001f));
+
+            Assert.That(zentaiHood, Is.Not.Null);
+            Assert.That(zentaiHood.HasAirValve, Is.False);
+            masks.SetInteriorNasal(MaskNasalAttachment.None, TubeRoutingMode.External);
+            masks.SetInteriorMouth(MaskMouthInteriorAttachment.BreathingMouthpiece, TubeRoutingMode.External);
+            masks.EquipMask(zentaiHood, animate: false);
+            masks.SetAirValveOpen(0f);
+            Assert.That(masks.ComputeAirflowCapacity(), Is.EqualTo(0f).Within(0.0001f));
+        }
     }
 }
