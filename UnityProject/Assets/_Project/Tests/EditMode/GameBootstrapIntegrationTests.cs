@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using BDSMGame.Core.Animation;
 using BDSMGame.Core.Audio;
 using BDSMGame.Core.Equipment;
 using BDSMGame.Core.Physiology;
@@ -544,6 +545,70 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(bootstrap.LastFacialOutput.MouthWidth, Is.EqualTo(-0.85f).Within(0.001f));
             Assert.That(bootstrap.LastFacialOutput.TongueOut, Is.EqualTo(0.68f).Within(0.001f));
             Assert.That(bootstrap.LastFacialOutput.EyelidOpen, Is.EqualTo(0.45f).Within(0.001f));
+        }
+
+        [Test]
+        public void GameHudController_DisablingCursorGazeFollow_CentersGazeIndependentlyOfManualOverride()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+
+            Toggle overrideToggle = bootstrap.Hud.GetComponentsInChildren<Toggle>(true)
+                .FirstOrDefault(t => t.gameObject.name == "Toggle_表情手動操作 ON/OFF");
+            Toggle gazeToggle = bootstrap.Hud.GetComponentsInChildren<Toggle>(true)
+                .FirstOrDefault(t => t.gameObject.name == "Toggle_カーソル視線追従");
+            Assert.That(overrideToggle, Is.Not.Null);
+            Assert.That(gazeToggle, Is.Not.Null);
+
+            // Keep manual facial override OFF, turn cursor gaze follow OFF
+            Assert.That(overrideToggle.isOn, Is.False);
+            gazeToggle.isOn = false;
+
+            Assert.That(bootstrap.FacialManualOverride.Enabled, Is.False);
+            Assert.That(bootstrap.FacialManualOverride.CursorGazeFollow, Is.False);
+
+            // Step bootstrap to verify runtime integration keeps gaze centered while physiology runs
+            PhysiologySnapshot calmSnap = bootstrap.StepFrame(0.016f, 0.5f, edgeLockEnabled: false, reviveRequested: false);
+            Assert.That(bootstrap.LastFacialOutput.EyeGazeOffset, Is.EqualTo(Vector2.zero));
+
+            // Evaluate solver with explicit non-zero cursor gaze target (1, 0) & aroused physiology
+            var calmOutput = bootstrap.FacialSolver.Evaluate(1.0f, new FacialRigInput
+            {
+                Physiology = calmSnap,
+                VisionState = VisionState.Clear,
+                NormalizedGazeTarget = new Vector2(1f, 0f),
+                EyeAnticipationLevel = 0.5f,
+                ManualOverride = bootstrap.FacialManualOverride
+            });
+
+            var arousedSnap = new PhysiologySnapshot(
+                arousal: 88f,
+                edgeTension: 50f,
+                edgeCount: 1,
+                breathingIntensity: 78f,
+                airflowCapacity: 1f,
+                asphyxiation: 0f,
+                effectiveSensitivity: 1.2f,
+                climaxRemainingSeconds: 0f,
+                climaxIntensity: 0f,
+                arousalState: ArousalState.EdgeZone,
+                consciousnessState: ConsciousnessState.Normal,
+                isBegging: false,
+                breathingPhaseRad: Mathf.PI * 0.5f,
+                gagTriggeredThisStep: false);
+
+            var arousedOutput = bootstrap.FacialSolver.Evaluate(1.0f, new FacialRigInput
+            {
+                Physiology = arousedSnap,
+                VisionState = VisionState.Clear,
+                NormalizedGazeTarget = new Vector2(1f, 0f),
+                ManualOverride = bootstrap.FacialManualOverride
+            });
+
+            Assert.That(calmOutput.EyeGazeOffset, Is.EqualTo(Vector2.zero));
+            Assert.That(arousedOutput.EyeGazeOffset, Is.EqualTo(Vector2.zero));
+            // Dynamic mouth & eyelid animations still respond to physiology
+            Assert.That(arousedOutput.MouthOpen, Is.GreaterThan(calmOutput.MouthOpen + 0.15f));
+            Assert.That(arousedOutput.EyelidOpen, Is.LessThan(calmOutput.EyelidOpen - 0.15f));
         }
     }
 }

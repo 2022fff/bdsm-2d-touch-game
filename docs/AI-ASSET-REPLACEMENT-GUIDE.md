@@ -142,7 +142,7 @@
 Kigurumi（着ぐるみ）のリアル肌色・アニメ塗りの顔、FemaleMask のリアルメイク肌色、柄物・プリント衣装など **元のAIイラストの色をそのまま出したい場合** は、`SlotColorSettings.UseNativeAssetColor = true`（シェーダープロパティ `_UseNativeColor = 1`）を使用します。
 
 - `EquipmentStateManager.SetSlotColor(EquipSlot.HoodMask, Color.white, gloss, alpha, useNativeAssetColor: true)` を指定すると、テクスチャ本来のRGBを保ったまま光沢・濡れ暗化・透視・縁伸び効果だけを適用できます。
-- 肌本体には `BDSMGame/CharacterSkin2D`（紅潮 `_BlushAmount`、酸欠チアノーゼ `_CyanosisTint`、汗ツヤ `_SweatGloss`、鞭跡 `_WhipMarkAmount`、つまみ歪み `_PinchCenter`/`_PinchVector`）、粘液糸には `BDSMGame/MucusStrand2D` を割り当ててください。
+- 肌本体には `BDSMGame/CharacterSkin2D`（紅潮 `_BlushAmount`、顔面ほてり `_FaceFlushAmount`、顔面青ざめ `_FacePallorAmount`、唇チアノーゼ `_LipCyanosisAmount`、酸欠チアノーゼ `_CyanosisTint`、汗ツヤ `_SweatGloss`、鞭跡 `_WhipMarkAmount`、つまみ歪み `_PinchCenter`/`_PinchVector`）、粘液糸には `BDSMGame/MucusStrand2D` を割り当ててください。
 
 ---
 

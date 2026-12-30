@@ -181,7 +181,7 @@ namespace BDSMGame.Core.Animation
             float eyeRollUp;
 
             FacialManualOverride manual = input.ManualOverride;
-            bool followCursor = !manual.Enabled || manual.CursorGazeFollow;
+            bool followCursor = manual.CursorGazeFollow;
 
             if (unconscious)
             {
@@ -249,7 +249,11 @@ namespace BDSMGame.Core.Animation
                 {
                     eyeGaze = new Vector2(Mathf.Sin(safeTime * 2.1f) * 0.03f, 0.10f);
                 }
-                else if (input.VisionState != VisionState.Blind && (eyeAnticipation > 0f || followCursor))
+                else if (!followCursor)
+                {
+                    eyeGaze = Vector2.zero;
+                }
+                else if (input.VisionState != VisionState.Blind)
                 {
                     float gain = input.VisionState == VisionState.Peephole ? 0.85f : 1.0f;
                     Vector2 tremor = eyeAnticipation > 0.2f
