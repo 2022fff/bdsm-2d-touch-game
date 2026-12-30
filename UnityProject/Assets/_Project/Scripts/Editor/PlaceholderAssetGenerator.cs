@@ -605,21 +605,39 @@ namespace BDSMGame.Editor
             Transform elbow = CreateChild(upper, "Elbow" + side, new Vector3(0f, -upperLen, 0f));
             Transform forearm = CreateSegmentPart(elbow, "Forearm" + side, Vector3.zero, sprites["Forearm"], 9, zone, new Vector2(0.36f, 1.18f), new Vector2(0f, -0.55f));
             Transform wrist = CreateChild(forearm, "Wrist" + side, new Vector3(0f, -lowerLen, 0f));
-            Transform hand = CreateSpriteOnly(wrist, "Hand" + side, Vector3.zero, sprites["Hand"], 22);
+            Transform hand = CreateSpriteOnly(wrist, "Hand" + side, Vector3.zero, sprites["Hand"], 28);
 
-            (string name, Vector3 pos, float rotZ, Vector3 scale)[] fingers =
+            // Uniform per-phalanx scales prevent parent/child shear when joints bend; pivot overlap (-0.23) avoids knuckle gaps
+            (string name, Vector3 pos, float rotZ, float proxScale, bool hasMid)[] fingers =
             {
-                ("Finger_Thumb",  new Vector3(-sign * 0.18f, -0.12f, 0f), -sign * 42f, new Vector3(0.95f, 0.80f, 1f)),
-                ("Finger_Index",  new Vector3(-sign * 0.13f, -0.34f, 0f), -sign * 10f, new Vector3(0.85f, 0.96f, 1f)),
-                ("Finger_Middle", new Vector3(-sign * 0.04f, -0.37f, 0f),  0f,         new Vector3(0.85f, 1.05f, 1f)),
-                ("Finger_Ring",   new Vector3( sign * 0.05f, -0.36f, 0f),  sign * 9f,  new Vector3(0.82f, 0.96f, 1f)),
-                ("Finger_Pinky",  new Vector3( sign * 0.14f, -0.31f, 0f),  sign * 18f, new Vector3(0.76f, 0.78f, 1f))
+                ("Finger_Thumb",  new Vector3(-sign * 0.18f, -0.12f, 0f), -sign * 42f, 0.52f, false),
+                ("Finger_Index",  new Vector3(-sign * 0.13f, -0.34f, 0f), -sign * 10f, 0.47f, true),
+                ("Finger_Middle", new Vector3(-sign * 0.04f, -0.37f, 0f),  0f,         0.50f, true),
+                ("Finger_Ring",   new Vector3( sign * 0.05f, -0.36f, 0f),  sign * 9f,  0.47f, true),
+                ("Finger_Pinky",  new Vector3( sign * 0.14f, -0.31f, 0f),  sign * 18f, 0.40f, true)
             };
+            const float phalanxStepY = -0.23f;
             for (int i = 0; i < fingers.Length; i++)
             {
-                Transform f = CreateSpriteOnly(hand, fingers[i].name, fingers[i].pos, sprites["Finger"], 23);
-                f.localRotation = Quaternion.Euler(0f, 0f, fingers[i].rotZ);
-                f.localScale = fingers[i].scale;
+                var spec = fingers[i];
+                float curveSign = i == 0 ? -sign : sign;
+
+                Transform proximal = CreateSpriteOnly(hand, spec.name, spec.pos, sprites["Finger"], 29);
+                proximal.localRotation = Quaternion.Euler(0f, 0f, spec.rotZ);
+                proximal.localScale = new Vector3(spec.proxScale, spec.proxScale, 1f);
+
+                Transform distalParent = proximal;
+                if (spec.hasMid)
+                {
+                    Transform mid = CreateSpriteOnly(proximal, spec.name + "_Mid", new Vector3(0f, phalanxStepY, 0f), sprites["Finger"], 30);
+                    mid.localRotation = Quaternion.Euler(0f, 0f, curveSign * 6f);
+                    mid.localScale = new Vector3(0.82f, 0.82f, 1f);
+                    distalParent = mid;
+                }
+
+                Transform distal = CreateSpriteOnly(distalParent, spec.name + "_Distal", new Vector3(0f, phalanxStepY, 0f), sprites["Finger"], 31);
+                distal.localRotation = Quaternion.Euler(0f, 0f, curveSign * 8f);
+                distal.localScale = new Vector3(0.84f, 0.84f, 1f);
             }
 
             Vector2 targetLocal = torso.InverseTransformPoint(ikHandWorld);

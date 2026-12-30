@@ -422,6 +422,133 @@ namespace BDSMGame.Tests.EditMode
             }
         }
 
+        [Test]
+        public void AllFourPosePrefabs_HaveArticulatedFingerPhalanges_AndBendAllJointsIdempotently()
+        {
+            string[] prefabPaths =
+            {
+                "Assets/_Project/Prefabs/Poses/Pose_XFrameRestraint.prefab",
+                "Assets/_Project/Prefabs/Poses/Pose_ChairSpread.prefab",
+                "Assets/_Project/Prefabs/Poses/Pose_StandingRestraint.prefab",
+                "Assets/_Project/Prefabs/Poses/Pose_FreeStanding.prefab"
+            };
+            string[] threeJointFingers = { "Finger_Index", "Finger_Middle", "Finger_Ring", "Finger_Pinky" };
+
+            var solver = new ProceduralMotionSolver();
+            var struggleSnap = MakeSnapshot(consciousness: ConsciousnessState.Struggling, breathingIntensity: 85f);
+            ProceduralMotionOutput freeMaskStruggle = solver.Evaluate(1.15f, new ProceduralMotionInput
+            {
+                Physiology = struggleSnap,
+                ArmsRestrained = false,
+                WearingMask = true,
+                MaskLocked = true
+            });
+            ProceduralMotionOutput boundStruggle = solver.Evaluate(1.15f, new ProceduralMotionInput
+            {
+                Physiology = struggleSnap,
+                ArmsRestrained = true,
+                WearingMask = true,
+                MaskLocked = true
+            });
+            ProceduralMotionOutput unconsciousOut = solver.Evaluate(2.0f, new ProceduralMotionInput
+            {
+                Physiology = MakeSnapshot(consciousness: ConsciousnessState.Unconscious),
+                ArmsRestrained = false,
+                WearingMask = true
+            });
+
+            foreach (string path in prefabPaths)
+            {
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.That(prefab, Is.Not.Null, $"Missing prefab: {path}");
+
+                GameObject instance = Object.Instantiate(prefab);
+                try
+                {
+                    var driver = instance.GetComponent<BodyBoneDriver>();
+                    Assert.That(driver, Is.Not.Null, $"Missing BodyBoneDriver on {path}");
+                    driver.CaptureBindPose();
+
+                    Transform[] hands = { driver.HandLeftBone, driver.HandRightBone };
+                    foreach (Transform hand in hands)
+                    {
+                        Assert.That(hand, Is.Not.Null, $"Missing hand on {path}");
+                        var handSr = hand.GetComponent<SpriteRenderer>();
+                        Assert.That(handSr, Is.Not.Null);
+                        Assert.That(handSr.sortingOrder, Is.GreaterThan(26), $"{hand.name} should render above face parts on {path}");
+
+                        Transform thumb = hand.Find("Finger_Thumb");
+                        Assert.That(thumb, Is.Not.Null, $"Missing Finger_Thumb under {hand.name} on {path}");
+                        Transform thumbDistal = thumb.Find("Finger_Thumb_Distal");
+                        Assert.That(thumbDistal, Is.Not.Null, $"Missing Finger_Thumb_Distal under {hand.name} on {path}");
+                        Assert.That(thumbDistal.GetComponent<SpriteRenderer>()?.sprite, Is.Not.Null, $"Missing SpriteRenderer/sprite on Finger_Thumb_Distal ({hand.name}, {path})");
+
+                        foreach (string fingerName in threeJointFingers)
+                        {
+                            Transform proximal = hand.Find(fingerName);
+                            Assert.That(proximal, Is.Not.Null, $"Missing {fingerName} under {hand.name} on {path}");
+                            Transform mid = proximal.Find(fingerName + "_Mid");
+                            Assert.That(mid, Is.Not.Null, $"Missing {fingerName}_Mid under {hand.name} on {path}");
+                            Assert.That(mid.GetComponent<SpriteRenderer>()?.sprite, Is.Not.Null, $"Missing SpriteRenderer/sprite on {fingerName}_Mid ({hand.name}, {path})");
+                            Transform distal = mid.Find(fingerName + "_Distal");
+                            Assert.That(distal, Is.Not.Null, $"Missing {fingerName}_Distal under {hand.name} on {path}");
+                            Assert.That(distal.GetComponent<SpriteRenderer>()?.sprite, Is.Not.Null, $"Missing SpriteRenderer/sprite on {fingerName}_Distal ({hand.name}, {path})");
+                        }
+                    }
+
+                    Transform indexL = driver.HandLeftBone.Find("Finger_Index");
+                    Transform indexLMid = indexL.Find("Finger_Index_Mid");
+                    Transform indexLDistal = indexLMid.Find("Finger_Index_Distal");
+                    Transform thumbLDistal = driver.HandLeftBone.Find("Finger_Thumb/Finger_Thumb_Distal");
+
+                    Quaternion bindProx = indexL.localRotation;
+                    Quaternion bindMid = indexLMid.localRotation;
+                    Quaternion bindDistal = indexLDistal.localRotation;
+                    Quaternion bindThumbDistal = thumbLDistal.localRotation;
+
+                    // Free mask-clawing struggle
+                    driver.Apply(freeMaskStruggle, armsRestrained: false);
+                    Quaternion clawProx = indexL.localRotation;
+                    Quaternion clawMid = indexLMid.localRotation;
+                    Quaternion clawDistal = indexLDistal.localRotation;
+                    Quaternion clawThumbDistal = thumbLDistal.localRotation;
+
+                    Assert.That(Quaternion.Angle(clawMid, bindMid), Is.GreaterThan(15f), $"Mid joint should flex sharply during mask-clawing on {path}");
+                    Assert.That(Quaternion.Angle(clawDistal, bindDistal), Is.GreaterThan(12f), $"Distal joint should flex sharply during mask-clawing on {path}");
+                    Assert.That(Quaternion.Angle(clawThumbDistal, bindThumbDistal), Is.GreaterThan(8f), $"Thumb distal should flex during mask-clawing on {path}");
+
+                    // Idempotency check on mask-clawing
+                    driver.Apply(freeMaskStruggle, armsRestrained: false);
+                    Assert.That(indexL.localRotation, Is.EqualTo(clawProx), $"Proximal drifted on {path}");
+                    Assert.That(indexLMid.localRotation, Is.EqualTo(clawMid), $"Mid drifted on {path}");
+                    Assert.That(indexLDistal.localRotation, Is.EqualTo(clawDistal), $"Distal drifted on {path}");
+                    Assert.That(thumbLDistal.localRotation, Is.EqualTo(clawThumbDistal), $"Thumb distal drifted on {path}");
+
+                    // Bound restraint struggle clench
+                    driver.Apply(boundStruggle, armsRestrained: true);
+                    Quaternion boundMid = indexLMid.localRotation;
+                    Quaternion boundDistal = indexLDistal.localRotation;
+                    Assert.That(Quaternion.Angle(boundMid, bindMid), Is.GreaterThan(15f), $"Mid joint should bend during bound clench on {path}");
+                    Assert.That(Quaternion.Angle(boundDistal, bindDistal), Is.GreaterThan(10f), $"Distal joint should bend during bound clench on {path}");
+
+                    // Idempotency check on bound clench
+                    driver.Apply(boundStruggle, armsRestrained: true);
+                    Assert.That(indexLMid.localRotation, Is.EqualTo(boundMid), $"Bound Mid drifted on {path}");
+                    Assert.That(indexLDistal.localRotation, Is.EqualTo(boundDistal), $"Bound Distal drifted on {path}");
+
+                    // Unconscious relaxes all joints near bind pose
+                    driver.Apply(unconsciousOut, armsRestrained: false);
+                    Assert.That(Quaternion.Angle(indexLMid.localRotation, bindMid), Is.LessThan(10f), $"Mid joint should relax near bind on Unconscious ({path})");
+                    Assert.That(Quaternion.Angle(indexLDistal.localRotation, bindDistal), Is.LessThan(10f), $"Distal joint should relax near bind on Unconscious ({path})");
+                    Assert.That(Quaternion.Angle(thumbLDistal.localRotation, bindThumbDistal), Is.LessThan(10f), $"Thumb distal should relax near bind on Unconscious ({path})");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(instance);
+                }
+            }
+        }
+
         private static void AssertThumbFansOutward(Transform hand, string prefabPath, string handLabel)
         {
             Transform thumb = hand.Find("Finger_Thumb");

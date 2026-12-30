@@ -315,7 +315,7 @@ v2.0 実装後のレビューおよびユーザー追加要望に基づき、以
 | # | 追加要件 | 仕様・実装反映内容 |
 |---|---|---|
 | **1** | **UIの完全日本語化** | `GameHudController` の全ラベル・ポーズ名・マスク名・装備/玩具/生理状態/呼吸音表示を自然な日本語へ統一。Windows OS 日本語フォント（`Yu Gothic UI` / `Meiryo` / `MS Gothic`）を動的解決して文字化けを防止。右パネルに「表情パーツ手動操作（フェラ・視線）」セクションおよび「顔のほてり」「顔の青ざめ」メーターを追加。 |
-| **2** | **多関節四肢・手・5本指リグ（肘・膝・手首・足首）** | 4ポーズすべての腕・脚を `UpperArm` → `Elbow` → `Forearm` → `Wrist` → `Hand` → `Finger_Thumb..Pinky`、および `Thigh` → `Knee` → `Shin` → `Ankle` → `Foot` の多関節階層へ拡張。`BodyBoneDriver` の解析的2ボーン2D IKにより肘・膝の曲げ伸ばし、自由腕でのマスク縁掴み、5本指の握り込み・反り開き・引っ掻き微振動を制御。 |
+| **2** | **多関節四肢・手・5本指（MCP/PIP/DIP）リグ** | 4ポーズすべての腕・脚を `UpperArm` → `Elbow` → `Forearm` → `Wrist` → `Hand` → `Finger_Thumb`（→ `Finger_Thumb_Distal`）および `Finger_{Index,Middle,Ring,Pinky}`（→ `_Mid` → `_Distal`）、および `Thigh` → `Knee` → `Shin` → `Ankle` → `Foot` の多関節階層へ拡張。`BodyBoneDriver` の解析的2ボーン2D IKと関節別ウェイト制御により、肘・膝の曲げ伸ばし、自由腕でのマスク縁掴み（鉤指＋引っ掻き微振動）、通常握り込み、失神脱力を制御。 |
 | **3** | **独立可動・表情パーツリグ（オーラル/フェラ手動操作対応）** | `FaceBase` 配下に `BrowL/R`・`EyelidL/R`・`EyeWhiteL/R`・`PupilL/R`・`EyeHighlightL/R`・`Jaw`・`MouthRoot`・`MouthInterior`・`Tongue`・`UpperLip`・`LowerLip`・`FaceFlushOverlay` を独立配置。`FacialRigSolver` / `FacialRigController` により生理状態・口内挿入・ギャグ・手動オーバーライド（口の開き・横幅/フェラすぼめ・舌出し・まぶた開度）を滑らかに駆動。 |
 | **4** | **眼球の動き・カーソル視線追従** | 視界あり／視界孔越し状態でマウスカーソルへ左右の瞳がリアルタイム追従（HUDの「カーソル視線追従」トグルで切替可能）。玩具見せつけ時の視線震え＆瞳孔収縮、寸止め懇願時のカメラ目線、絶頂・失神時の白目寄り＆ハイライト消失を実装。 |
 | **5** | **顔のほてり・青ざめ・唇チアノーゼの独立表現** | 興奮・焦らし・絶頂・マスク蒸れによる顔の紅潮（`FaceFlush`）と、酸素不足・恐怖・失神による顔の蒼白（`FacePallor`）および唇のチアノーゼ青紫化（`LipCyanosis`）をそれぞれ独立パラメータとして算出し、`FaceFlushOverlay`・顔面シェーダー・唇レンダラー・HUDメーターへ反映。 |

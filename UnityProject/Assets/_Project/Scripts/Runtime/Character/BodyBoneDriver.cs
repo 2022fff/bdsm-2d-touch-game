@@ -99,6 +99,16 @@ namespace BDSMGame.Runtime.Character
             public Vector2 RestTargetLocal;
         }
 
+        private struct FingerChain
+        {
+            public Transform Proximal;
+            public Transform Mid;
+            public Transform Distal;
+            public BindPose ProximalBind;
+            public BindPose MidBind;
+            public BindPose DistalBind;
+        }
+
         private BindPose headBind;
         private BindPose torsoBind;
         private BindPose chestLeftBind;
@@ -108,8 +118,8 @@ namespace BDSMGame.Runtime.Character
         private LimbChainBind armRightChain;
         private LimbChainBind legLeftChain;
         private LimbChainBind legRightChain;
-        private readonly BindPose[] leftFingerBinds = new BindPose[5];
-        private readonly BindPose[] rightFingerBinds = new BindPose[5];
+        private readonly FingerChain[] leftFingerChains = new FingerChain[5];
+        private readonly FingerChain[] rightFingerChains = new FingerChain[5];
         private bool bindPoseCaptured;
 
         private void Awake()
@@ -221,8 +231,8 @@ namespace BDSMGame.Runtime.Character
             legLeftChain = CaptureLimbChain(legLeftBone, kneeLeftBone, ankleLeftBone, 1.78f, 1.72f);
             legRightChain = CaptureLimbChain(legRightBone, kneeRightBone, ankleRightBone, 1.78f, 1.72f);
 
-            CaptureFingers(leftFingerBones, leftFingerBinds);
-            CaptureFingers(rightFingerBones, rightFingerBinds);
+            CaptureFingers(leftFingerBones, leftFingerChains);
+            CaptureFingers(rightFingerBones, rightFingerChains);
             bindPoseCaptured = true;
         }
 
@@ -277,10 +287,10 @@ namespace BDSMGame.Runtime.Character
             }
 
             ApplyArm(
-                armLeftBone, elbowLeftBone, wristLeftBone, leftFingerBones, leftFingerBinds,
+                armLeftBone, elbowLeftBone, wristLeftBone, leftFingerChains,
                 armLeftChain, ikAnchorHandL, maskEdgeGrabAnchorL, output, armsRestrained, isLeft: true);
             ApplyArm(
-                armRightBone, elbowRightBone, wristRightBone, rightFingerBones, rightFingerBinds,
+                armRightBone, elbowRightBone, wristRightBone, rightFingerChains,
                 armRightChain, ikAnchorHandR, maskEdgeGrabAnchorR, output, armsRestrained, isLeft: false);
 
             ApplyLeg(legLeftBone, kneeLeftBone, ankleLeftBone, legLeftChain, ikAnchorFootL, output, isLeft: true);
@@ -306,8 +316,7 @@ namespace BDSMGame.Runtime.Character
             Transform upperBone,
             Transform elbowBone,
             Transform wristBone,
-            Transform[] fingers,
-            BindPose[] fingerBinds,
+            FingerChain[] fingerChains,
             in LimbChainBind chain,
             Transform ikAnchor,
             Transform maskAnchor,
@@ -385,7 +394,8 @@ namespace BDSMGame.Runtime.Character
                 wristBone.localRotation = chain.End.LocalRotation * Quaternion.Euler(0f, 0f, wristDelta);
             }
 
-            ApplyFingers(fingers, fingerBinds, curl, output.FingerSplay, output.FingerClawFlutter, sideSign);
+            bool clawingMask = !armsRestrained && output.ArmMaskPullWeight > 0.2f;
+            ApplyHandFingers(fingerChains, curl, output.FingerSplay, output.FingerClawFlutter, isLeft, clawingMask);
         }
 
         private void ApplyArmLegacy(
@@ -492,35 +502,75 @@ namespace BDSMGame.Runtime.Character
             bone.localRotation = bind.LocalRotation * Quaternion.Euler(0f, 0f, rotDelta);
         }
 
-        private static void ApplyFingers(
-            Transform[] fingers,
-            BindPose[] binds,
+        private static void ApplyHandFingers(
+            FingerChain[] chains,
             float curl,
             float splay,
-            float clawFlutter,
-            float sideSign)
+            float flutter,
+            bool isLeft,
+            bool clawingMask)
         {
-            if (fingers == null)
+            if (chains == null)
             {
                 return;
             }
 
-            int count = Mathf.Min(fingers.Length, binds.Length);
-            for (int i = 0; i < count; i++)
-            {
-                if (!binds[i].Valid || fingers[i] == null)
-                {
-                    continue;
-                }
+            float sideSign = isLeft ? -1f : 1f;
+            bool unconsciousRelax = curl <= 0.15f;
 
+            for (int i = 0; i < chains.Length; i++)
+            {
+                ref readonly FingerChain chain = ref chains[i];
                 // Thumb curls opposite the 4 fingers to oppose across the palm
                 float curlDir = i == 0 ? -sideSign : sideSign;
-                float curlDeg = curlDir * curl * 52f * FingerCurlScale[i];
-                float splayDeg = sideSign * splay * 15f * FingerSplayBias[i];
-                float flutterPhase = ((i & 1) == 0 ? 1f : -1f) * (0.75f + 0.12f * i);
-                float flutterDeg = sideSign * clawFlutter * 14f * flutterPhase;
+                float perFinger = FingerCurlScale[i];
 
-                fingers[i].localRotation = binds[i].LocalRotation * Quaternion.Euler(0f, 0f, curlDeg + splayDeg + flutterDeg);
+                float proxDeg;
+                float midDeg;
+                float distalDeg;
+
+                if (unconsciousRelax)
+                {
+                    float relaxOpen = 1f - Mathf.Clamp01(curl / 0.15f);
+                    proxDeg = curlDir * curl * 18f * perFinger + sideSign * splay * 10f * FingerSplayBias[i];
+                    midDeg = -curlDir * relaxOpen * 3f;
+                    distalDeg = -curlDir * relaxOpen * 4f;
+                }
+                else
+                {
+                    float baseBend = curlDir * curl * 42f * perFinger;
+                    float splayDeg = sideSign * splay * 14f * FingerSplayBias[i];
+                    float flutterPhase = ((i & 1) == 0 ? 1f : -1f) * (0.75f + 0.12f * i);
+                    float flutterDeg = sideSign * flutter * 9f * flutterPhase;
+
+                    if (clawingMask)
+                    {
+                        proxDeg = baseBend * 0.72f + splayDeg + flutterDeg * 0.7f;
+                        midDeg = baseBend * 1.50f + flutterDeg;
+                        distalDeg = baseBend * 1.20f + flutterDeg * 0.9f;
+                    }
+                    else
+                    {
+                        proxDeg = baseBend + splayDeg + flutterDeg * 0.8f;
+                        midDeg = baseBend * 1.35f + flutterDeg * 0.6f;
+                        distalDeg = baseBend * 0.95f + flutterDeg * 0.5f;
+                    }
+                }
+
+                if (chain.ProximalBind.Valid && chain.Proximal != null)
+                {
+                    chain.Proximal.localRotation = chain.ProximalBind.LocalRotation * Quaternion.Euler(0f, 0f, proxDeg);
+                }
+
+                if (chain.MidBind.Valid && chain.Mid != null)
+                {
+                    chain.Mid.localRotation = chain.MidBind.LocalRotation * Quaternion.Euler(0f, 0f, midDeg);
+                }
+
+                if (chain.DistalBind.Valid && chain.Distal != null)
+                {
+                    chain.Distal.localRotation = chain.DistalBind.LocalRotation * Quaternion.Euler(0f, 0f, distalDeg);
+                }
             }
         }
 
@@ -545,17 +595,31 @@ namespace BDSMGame.Runtime.Character
             }
         }
 
-        private static void CaptureFingers(Transform[] fingers, BindPose[] binds)
+        private static void CaptureFingers(Transform[] fingers, FingerChain[] chains)
         {
-            if (fingers == null)
+            if (fingers == null || chains == null)
             {
                 return;
             }
 
-            int count = Mathf.Min(fingers.Length, binds.Length);
+            int count = Mathf.Min(fingers.Length, chains.Length);
             for (int i = 0; i < count; i++)
             {
-                binds[i] = Capture(fingers[i]);
+                Transform proximal = fingers[i];
+                Transform mid = proximal != null ? proximal.Find(FingerNames[i] + "_Mid") : null;
+                Transform distal = mid != null
+                    ? mid.Find(FingerNames[i] + "_Distal")
+                    : (proximal != null ? proximal.Find(FingerNames[i] + "_Distal") : null);
+
+                chains[i] = new FingerChain
+                {
+                    Proximal = proximal,
+                    Mid = mid,
+                    Distal = distal,
+                    ProximalBind = Capture(proximal),
+                    MidBind = Capture(mid),
+                    DistalBind = Capture(distal)
+                };
             }
         }
 

@@ -60,8 +60,8 @@
 | `ElbowL` / `ElbowR` | `UpperArmL` / `UpperArmR` | — | — | 肘関節ピボットノード |
 | `ForearmL` / `ForearmR` | `ElbowL` / `ElbowR` | `9` | `ArmLeft` / `ArmRight` | 前腕（肘の曲げ伸ばし・マスク縁掴み引き寄せ） |
 | `WristL` / `WristR` | `ForearmL` / `ForearmR` | — | — | 手首関節ピボットノード |
-| `HandL` / `HandR` | `WristL` / `WristR` | `22` | — | 手のひら（マスク縁より手前に描画） |
-| `Finger_Thumb`, `Finger_Index`, `Finger_Middle`, `Finger_Ring`, `Finger_Pinky` | `HandL` / `HandR` | `23` | — | 5本指（興奮・絶頂の握り込み／反り開き・もがき時の指引っ掻き微振動を個別制御） |
+| `HandL` / `HandR` | `WristL` / `WristR` | `28` | — | 手のひら（顔パーツ・マスク縁より手前に描画） |
+| `Finger_Thumb`, `Finger_Index`, `Finger_Middle`, `Finger_Ring`, `Finger_Pinky` | `HandL` / `HandR` | `29` | — | 5本指・基節骨（MCP）。親指は `Finger_Thumb_Distal`（IP）、他4指は `Finger_<Name>_Mid`（PIP, order `30`）→ `Finger_<Name>_Distal`（DIP, order `31`）の多関節階層で握り込み・マスク引っ掻き鉤指・失神脱力を自動制御（単節のみの旧構成にも後方互換） |
 | `ThighL` / `ThighR` | `Pelvis` | `7` | `LegLeft` / `LegRight` | 太もも（股関節を軸に2ボーンIK回転） |
 | `KneeL` / `KneeR` | `ThighL` / `ThighR` | — | — | 膝関節ピボットノード |
 | `ShinL` / `ShinR` | `KneeL` / `KneeR` | `7` | `LegLeft` / `LegRight` | すね（痙攣・脱力時の膝折れ表現） |
