@@ -198,21 +198,50 @@ namespace BDSMGame.Tests.EditMode
             var logic = new AudioRoutingLogic();
             var normal = MakeSnapshot(ConsciousnessState.Normal);
             var struggling = MakeSnapshot(ConsciousnessState.Struggling);
+            var suit = Track(OutfitItemData.CreateRuntime("rub_suit", "Rub Suit", EquipSlot.BaseSuit, SuitMaterialType.Latex, coversChest: true, coversCrotch: true));
+            equip.Equip(EquipSlot.BaseSuit, suit, animate: false);
 
             equip.SetSuitMaterial(SuitMaterialType.Latex);
-            AudioRoutingState idleLatex = logic.Resolve(in normal, masks, equip, 0f);
+            AudioRoutingState idleLatex = logic.Resolve(in normal, masks, equip, 0f, isRubbingGarment: false);
             Assert.That(idleLatex.ActiveRubMaterial, Is.EqualTo(SuitMaterialType.Latex));
             Assert.That(idleLatex.RubVolume, Is.EqualTo(0f).Within(0.0001f));
 
-            AudioRoutingState rubLatex = logic.Resolve(in normal, masks, equip, 0.5f);
+            AudioRoutingState rubLatex = logic.Resolve(in normal, masks, equip, 0.5f, isRubbingGarment: true);
             Assert.That(rubLatex.RubVolume, Is.GreaterThan(0.4f));
             Assert.That(rubLatex.RubPitch, Is.InRange(0.8f, 1.6f));
 
             equip.SetSuitMaterial(SuitMaterialType.Zentai);
-            AudioRoutingState struggleZentai = logic.Resolve(in struggling, masks, equip, 0f);
+            AudioRoutingState struggleZentai = logic.Resolve(in struggling, masks, equip, 0f, isRubbingGarment: false);
             Assert.That(struggleZentai.ActiveRubMaterial, Is.EqualTo(SuitMaterialType.Zentai));
             Assert.That(struggleZentai.RubVolume, Is.GreaterThan(0.4f));
             Assert.That(struggleZentai.RubPitch, Is.InRange(0.8f, 1.6f));
+        }
+
+        [Test]
+        public void NakedCursorMovement_ProducesZeroRubVolume_WhileGarmentDragProducesRub()
+        {
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var logic = new AudioRoutingLogic();
+            var normal = MakeSnapshot(ConsciousnessState.Normal);
+            var struggling = MakeSnapshot(ConsciousnessState.Struggling);
+
+            // Completely naked: fast cursor motion AND struggling produce zero rub volume
+            AudioRoutingState nakedMove = logic.Resolve(in normal, masks, equip, cursorRubSpeed: 0.9f, isRubbingGarment: false);
+            Assert.That(nakedMove.RubVolume, Is.EqualTo(0f).Within(0.0001f));
+
+            AudioRoutingState nakedStruggle = logic.Resolve(in struggling, masks, equip, cursorRubSpeed: 0.8f, isRubbingGarment: false);
+            Assert.That(nakedStruggle.RubVolume, Is.EqualTo(0f).Within(0.0001f));
+
+            // Wearing suit: moving cursor over empty background (isRubbingGarment == false) still produces zero rub when calm
+            var suit = Track(OutfitItemData.CreateRuntime("suit_bg", "Suit", EquipSlot.BaseSuit, SuitMaterialType.Latex, coversChest: true, coversCrotch: true));
+            equip.Equip(EquipSlot.BaseSuit, suit, animate: false);
+            AudioRoutingState suitBgMove = logic.Resolve(in normal, masks, equip, cursorRubSpeed: 0.9f, isRubbingGarment: false);
+            Assert.That(suitBgMove.RubVolume, Is.EqualTo(0f).Within(0.0001f));
+
+            // Actively dragging on garment-covered zone produces rub sound
+            AudioRoutingState suitDrag = logic.Resolve(in normal, masks, equip, cursorRubSpeed: 0.7f, isRubbingGarment: true);
+            Assert.That(suitDrag.RubVolume, Is.EqualTo(0.7f).Within(0.001f));
         }
 
         [Test]

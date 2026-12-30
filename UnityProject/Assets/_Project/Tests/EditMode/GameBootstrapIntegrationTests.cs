@@ -16,6 +16,7 @@ using BDSMGame.Runtime.Toys;
 using BDSMGame.Runtime.UI;
 using BDSMGame.Runtime.VFX;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -341,7 +342,8 @@ namespace BDSMGame.Tests.EditMode
             bootstrap.Toys.SelectActiveToy(softImpact);
             bootstrap.Toys.TriggerImpact(BodyZone.Torso, softImpact);
 
-            Assert.That(bootstrap.Physiology.Current.Arousal, Is.EqualTo(20f).Within(0.01f));
+            float torsoSens = ToyInteractionEngine.GetZoneSensitivity(BodyZone.Torso);
+            Assert.That(bootstrap.Physiology.Current.Arousal, Is.EqualTo(20f * torsoSens).Within(0.01f));
             Assert.That(bootstrap.Physiology.Current.BreathingIntensity, Is.EqualTo(10f).Within(0.01f));
             Assert.That(bootstrap.Vfx.GetWhipMarkIntensity(BodyZone.Torso), Is.EqualTo(0f).Within(0.0001f));
 
@@ -359,7 +361,7 @@ namespace BDSMGame.Tests.EditMode
 
             Assert.That(
                 bootstrap.Physiology.Current.Arousal - arousalBefore,
-                Is.EqualTo(20f * expectedExposure * sensitivity).Within(0.05f));
+                Is.EqualTo(20f * expectedExposure * torsoSens * sensitivity).Within(0.05f));
             Assert.That(
                 bootstrap.Physiology.Current.BreathingIntensity - breathBefore,
                 Is.EqualTo(10f * expectedExposure).Within(0.05f));
@@ -609,6 +611,132 @@ namespace BDSMGame.Tests.EditMode
             // Dynamic mouth & eyelid animations still respond to physiology
             Assert.That(arousedOutput.MouthOpen, Is.GreaterThan(calmOutput.MouthOpen + 0.15f));
             Assert.That(arousedOutput.EyelidOpen, Is.LessThan(calmOutput.EyelidOpen - 0.15f));
+        }
+
+        [Test]
+        public void MainPlayScene_HasMaterialsOverlaysAudioSerializedAndIsInEditorBuildSettings()
+        {
+            // 1. EditorBuildSettings must include MainPlayScene.unity as enabled build scene 0
+            Assert.That(EditorBuildSettings.scenes, Is.Not.Null.And.Length.GreaterThanOrEqualTo(1));
+            Assert.That(EditorBuildSettings.scenes[0].path, Is.EqualTo("Assets/_Project/Scenes/MainPlayScene.unity"));
+            Assert.That(EditorBuildSettings.scenes[0].enabled, Is.True);
+
+            // 2. Shader properties for split chest/crotch zippers exist
+            Shader garmentShader = Shader.Find("BDSMGame/Garment2D");
+            Assert.That(garmentShader, Is.Not.Null);
+            Assert.That(garmentShader.FindPropertyIndex("_ChestZipperOpen"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(garmentShader.FindPropertyIndex("_CrotchZipperOpen"), Is.GreaterThanOrEqualTo(0));
+
+            // 3. Reusable materials exist
+            Material skinMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Mat_CharacterSkin2D.mat");
+            Material garmentMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Mat_Garment2D.mat");
+            Material mucusMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Mat_MucusStrand2D.mat");
+            Assert.That(skinMat, Is.Not.Null, "Missing Mat_CharacterSkin2D.mat");
+            Assert.That(garmentMat, Is.Not.Null, "Missing Mat_Garment2D.mat");
+            Assert.That(mucusMat, Is.Not.Null, "Missing Mat_MucusStrand2D.mat");
+
+            var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/MainPlayScene.unity", OpenSceneMode.Additive);
+            try
+            {
+                GameObject[] roots = scene.GetRootGameObjects();
+                GameBootstrap bootstrap = roots.SelectMany(r => r.GetComponentsInChildren<GameBootstrap>(true)).FirstOrDefault();
+                Assert.That(bootstrap, Is.Not.Null);
+
+                Transform poseRoot = bootstrap.ActivePoseRoot.transform;
+                SpriteRenderer torsoSr = poseRoot.GetComponentsInChildren<Transform>(true).First(t => t.name == "Torso").GetComponent<SpriteRenderer>();
+                Assert.That(torsoSr.sharedMaterial, Is.EqualTo(skinMat), "Skin renderers must use Mat_CharacterSkin2D.");
+
+                string[] allOverlays =
+                {
+                    "SuitOverlay", "MaskOverlay", "OuterGearOverlay", "CollarOverlay",
+                    "EyesOverlay", "MouthExternalOverlay", "LimbWearOverlay", "RestraintsOverlay"
+                };
+                foreach (string overlayName in allOverlays)
+                {
+                    Transform overlayTr = poseRoot.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == overlayName);
+                    Assert.That(overlayTr, Is.Not.Null, $"Missing overlay '{overlayName}' on pose prefab.");
+                    SpriteRenderer sr = overlayTr.GetComponent<SpriteRenderer>();
+                    Assert.That(sr, Is.Not.Null);
+                    Assert.That(sr.sharedMaterial, Is.EqualTo(garmentMat), $"Overlay '{overlayName}' must use Mat_Garment2D.");
+                }
+
+                Transform mucusTr = poseRoot.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "MucusStrand");
+                Assert.That(mucusTr, Is.Not.Null);
+                Assert.That(mucusTr.GetComponent<LineRenderer>()?.sharedMaterial, Is.EqualTo(mucusMat));
+
+                Assert.That(poseRoot.GetComponentsInChildren<Transform>(true).Any(t => t.name == "ExternalNasalTube"), Is.True);
+                Assert.That(poseRoot.GetComponentsInChildren<Transform>(true).Any(t => t.name == "ExternalMouthTube"), Is.True);
+                Assert.That(poseRoot.GetComponentsInChildren<Transform>(true).Any(t => t.name == "InsertionVisual"), Is.True);
+                Assert.That(poseRoot.GetComponentsInChildren<Transform>(true).Any(t => t.name == "InsertionDepthMask"), Is.True);
+                Assert.That(poseRoot.GetComponentsInChildren<Transform>(true).Any(t => t.name == "RotorVisual_Crotch"), Is.True);
+
+                // 4. DynamicAudioController has serialized clips in the scene (for standalone .exe builds)
+                var so = new SerializedObject(bootstrap.Audio);
+                Assert.That(so.FindProperty("breathLoopClip").objectReferenceValue, Is.Not.Null, "breathLoopClip must be serialized on DynamicAudioController.");
+                Assert.That(so.FindProperty("latexRubClip").objectReferenceValue, Is.Not.Null, "latexRubClip must be serialized on DynamicAudioController.");
+                Assert.That(so.FindProperty("breathStateBanks").arraySize, Is.GreaterThanOrEqualTo(6), "breathStateBanks must be serialized on DynamicAudioController.");
+                Assert.That(so.FindProperty("namedSfxClips").arraySize, Is.GreaterThanOrEqualTo(5), "namedSfxClips must be serialized on DynamicAudioController.");
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, removeScene: true);
+            }
+        }
+
+        [Test]
+        public void StimulationAndEvents_TriggerStimulatedMoanAndMechanicalSfx()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+            var playedSfx = new List<string>();
+            bootstrap.Audio.OnOneShotSfxPlayed += name => playedSfx.Add(name);
+
+            // 1. Sustained active stimulation triggers StimulatedMoan
+            ToyItemData rotor = bootstrap.ToyCatalog.First(t => t.Category == ToyCategory.AttachableRotor);
+            bootstrap.Toys.TryAttachRotor(AttachmentPoint.Crotch, rotor, 0.7f, VibePattern.Continuous);
+
+            float time = 0f;
+            bool sawStimMoan = false;
+            for (int i = 0; i < 20; i++)
+            {
+                time += 0.25f;
+                bootstrap.StepFrame(0.25f, time, edgeLockEnabled: false, reviveRequested: false);
+                if (bootstrap.Audio.CurrentVoiceEvent == VoiceEventKind.StimulatedMoan)
+                {
+                    sawStimMoan = true;
+                    break;
+                }
+            }
+            Assert.That(sawStimMoan, Is.True, "Sustained stimulation should trigger cadenced StimulatedMoan.");
+
+            // 2. Zipper change plays "zipper" SFX
+            OutfitItemData suit = bootstrap.OutfitCatalog.First(o => o.Slot == EquipSlot.BaseSuit);
+            bootstrap.Equipment.Equip(EquipSlot.BaseSuit, suit, animate: false);
+            bootstrap.Equipment.SetCrotchZipper(1f, immediate: true);
+            time += 0.1f;
+            bootstrap.StepFrame(0.1f, time, edgeLockEnabled: false, reviveRequested: false);
+            Assert.That(playedSfx, Contains.Item("zipper"), "Opening zipper should trigger zipper SFX.");
+
+            // 3. Air valve change plays "valve" SFX
+            MaskItemData mask = bootstrap.MaskCatalog.First(m => m.HasAirValve);
+            bootstrap.MaskSystem.EquipMask(mask, animate: false);
+            bootstrap.MaskSystem.SetAirValveOpen(0f);
+            time += 0.1f;
+            bootstrap.StepFrame(0.1f, time, edgeLockEnabled: false, reviveRequested: false);
+            Assert.That(playedSfx, Contains.Item("valve"), "Changing AirValveOpen should trigger valve SFX.");
+
+            // 4. Retracting insertion plays "wet_pull" SFX
+            ToyItemData piston = bootstrap.ToyCatalog.First(t => t.Category == ToyCategory.InsertionPiston);
+            Assert.That(bootstrap.Toys.TryStartInsertion(BodyZone.Crotch, piston), Is.True);
+            bootstrap.Toys.RetractInsertion();
+            Assert.That(playedSfx, Contains.Item("wet_pull"), "Retracting insertion should trigger wet_pull SFX.");
+
+            // 5. Restrained struggling plays "chain_creak" SFX
+            for (int i = 0; i < 120 && !playedSfx.Contains("chain_creak"); i++)
+            {
+                time += 0.2f;
+                bootstrap.StepFrame(0.2f, time, edgeLockEnabled: true, reviveRequested: false);
+            }
+            Assert.That(playedSfx, Contains.Item("chain_creak"), "Restrained struggling should trigger chain_creak SFX.");
         }
     }
 }

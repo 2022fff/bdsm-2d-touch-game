@@ -26,6 +26,7 @@ namespace BDSMGame.Core.Physiology
         private ConsciousnessState _consciousnessState = ConsciousnessState.Normal;
         private bool _lastEdgeLockEnabled;
         private bool _wasStimulatingInEdge;
+        private float _edgePauseGraceRemaining;
         private bool _isBegging;
         private bool _wasBegging;
         private float _beggingPulseTimer;
@@ -125,6 +126,10 @@ namespace BDSMGame.Core.Physiology
                 }
                 else if (_arousal >= _config.EdgeZoneMin)
                 {
+                    if (_arousalState != ArousalState.EdgeZone)
+                    {
+                        _edgeCount++;
+                    }
                     _arousalState = ArousalState.EdgeZone;
                 }
                 else if (_arousal > 0f && _arousalState == ArousalState.Calm)
@@ -179,9 +184,19 @@ namespace BDSMGame.Core.Physiology
                 _afterglowRemainingSeconds = 0f;
             }
 
-            if (edgeLockEnabled && _arousal >= _config.EdgeZoneMin)
+            if (!edgeLockEnabled && _arousal >= 100f)
             {
-                _arousal = Mathf.Clamp(_arousal, _config.EdgeZoneMin, _config.EdgeZoneMax);
+                EnterClimax();
+                return;
+            }
+
+            if (_arousal >= _config.EdgeZoneMin)
+            {
+                if (edgeLockEnabled)
+                {
+                    _arousal = Mathf.Clamp(_arousal, _config.EdgeZoneMin, _config.EdgeZoneMax);
+                }
+
                 if (_arousalState != ArousalState.EdgeZone)
                 {
                     _edgeCount++;
@@ -200,29 +215,25 @@ namespace BDSMGame.Core.Physiology
                 if (rawStim > 0f)
                 {
                     _edgeTension = Mathf.Min(100f, _edgeTension + _config.EdgeTensionGainRate * dt);
+                    _edgePauseGraceRemaining = 1.5f;
                 }
+                else if (_edgePauseGraceRemaining > 0f)
+                {
+                    float graceDt = Mathf.Min(dt, _edgePauseGraceRemaining);
+                    _edgePauseGraceRemaining -= graceDt;
+                    float edgePauseHoldBonus = _config.EdgeTensionGainRate * 0.85f * graceDt;
+                    _edgeTension = Mathf.Min(100f, _edgeTension + edgePauseHoldBonus);
+                }
+
                 _arousalState = ArousalState.EdgeZone;
                 return;
             }
 
             _wasStimulatingInEdge = false;
+            _edgePauseGraceRemaining = 0f;
+            _edgeTension = Mathf.Max(0f, _edgeTension - _config.EdgeTensionDecayRate * dt);
 
-            if (!edgeLockEnabled && _arousal >= 100f)
-            {
-                EnterClimax();
-                return;
-            }
-
-            if (_arousal < _config.EdgeZoneMin)
-            {
-                _edgeTension = Mathf.Max(0f, _edgeTension - _config.EdgeTensionDecayRate * dt);
-            }
-
-            if (_arousal >= _config.EdgeZoneMin)
-            {
-                _arousalState = ArousalState.EdgeZone;
-            }
-            else if (_arousal > 10f || rawStim > 0f)
+            if (_arousal > 10f || rawStim > 0f)
             {
                 _arousalState = ArousalState.Stimulated;
             }
@@ -240,6 +251,7 @@ namespace BDSMGame.Core.Physiology
             _arousal = 100f;
             _arousalState = ArousalState.Climax;
             _wasStimulatingInEdge = false;
+            _edgePauseGraceRemaining = 0f;
         }
 
         private void UpdateBreathingAndOxygen(float dt, float rawStim, float exertion, bool isBegging)

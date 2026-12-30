@@ -218,7 +218,8 @@ namespace BDSMGame.Core.Audio
             MaskSystemController mask,
             EquipmentStateManager equip,
             float cursorRubSpeed,
-            bool isRecovering = false)
+            bool isRecovering = false,
+            bool isRubbingGarment = false)
         {
             MouthVoiceBankType voiceBank = mask != null
                 ? mask.ComputeMouthVoiceBank()
@@ -232,8 +233,13 @@ namespace BDSMGame.Core.Audio
             BreathAudioState breathState = ResolveBreathAudioState(in phys, isRecovering);
 
             SuitMaterialType rubMaterial = equip != null ? equip.ActiveSuitMaterial : SuitMaterialType.Latex;
-            float struggleMotion = phys.ConsciousnessState == ConsciousnessState.Struggling ? 0.6f : 0f;
-            float rubVolume = Mathf.Clamp01(Mathf.Max(0f, cursorRubSpeed) + struggleMotion);
+            bool wearingAnyGarment = equip != null && (
+                equip.IsSlotEquipped(EquipSlot.BaseSuit)
+                || equip.IsSlotEquipped(EquipSlot.HoodMask)
+                || equip.IsSlotEquipped(EquipSlot.LimbWear));
+            float struggleRub = (wearingAnyGarment && phys.ConsciousnessState == ConsciousnessState.Struggling) ? 0.6f : 0f;
+            float dragRub = isRubbingGarment ? Mathf.Max(0f, cursorRubSpeed) : 0f;
+            float rubVolume = Mathf.Clamp01(dragRub + struggleRub);
             float rubPitch = rubVolume > 0f ? Mathf.Lerp(0.8f, 1.6f, rubVolume) : 1.0f;
 
             return new AudioRoutingState(

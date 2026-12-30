@@ -293,5 +293,64 @@ namespace BDSMGame.Tests.EditMode
             vfx.TickVfx(0.016f, resting, equip, masks, residue);
             Assert.That(vfx.SnapBurstCount, Is.EqualTo(1));
         }
+
+        [Test]
+        public void AdultVfxController_WhipMarkAndPinch_ScopeStrictlyToTargetedBodyZone()
+        {
+            var host = new GameObject("VfxZoneScopeHost");
+            _createdObjects.Add(host);
+            var vfx = host.AddComponent<AdultVfxController>();
+
+            var thighLGo = new GameObject("ThighL");
+            thighLGo.transform.SetParent(host.transform, false);
+            var thighLSr = thighLGo.AddComponent<SpriteRenderer>();
+
+            var thighRGo = new GameObject("ThighR");
+            thighRGo.transform.SetParent(host.transform, false);
+            var thighRSr = thighRGo.AddComponent<SpriteRenderer>();
+
+            var breastLGo = new GameObject("BreastLeft");
+            breastLGo.transform.SetParent(host.transform, false);
+            var breastLSr = breastLGo.AddComponent<SpriteRenderer>();
+
+            var torsoGo = new GameObject("Torso");
+            torsoGo.transform.SetParent(host.transform, false);
+            var torsoSr = torsoGo.AddComponent<SpriteRenderer>();
+
+            vfx.SetSkinRenderers(thighLSr, thighRSr, breastLSr, torsoSr);
+
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var residue = new ResidueManager();
+            var snap = new PhysiologySnapshot(
+                arousal: 20f, edgeTension: 0f, edgeCount: 0, breathingIntensity: 20f,
+                airflowCapacity: 1f, asphyxiation: 0f, effectiveSensitivity: 1f,
+                climaxRemainingSeconds: 0f, climaxIntensity: 0f,
+                arousalState: ArousalState.Stimulated, consciousnessState: ConsciousnessState.Normal,
+                isBegging: false, breathingPhaseRad: 0f, gagTriggeredThisStep: false);
+
+            // Slap LegLeft and pinch ChestLeft
+            vfx.AddWhipMark(BodyZone.LegLeft, 0.75f);
+            vfx.SetPinchDeform(new Vector2(0.5f, 0.5f), new Vector2(0.12f, -0.06f), BodyZone.ChestLeft);
+            vfx.TickVfx(0.016f, snap, equip, masks, residue);
+
+            var mpb = new MaterialPropertyBlock();
+
+            thighLSr.GetPropertyBlock(mpb);
+            Assert.That(mpb.GetFloat("_WhipMarkAmount"), Is.GreaterThan(0.5f), "LegLeft renderer should receive LegLeft whip mark.");
+            Assert.That(((Vector2)mpb.GetVector("_PinchVector")).sqrMagnitude, Is.EqualTo(0f).Within(1e-5f), "LegLeft renderer must NOT receive ChestLeft pinch.");
+
+            thighRSr.GetPropertyBlock(mpb);
+            Assert.That(mpb.GetFloat("_WhipMarkAmount"), Is.EqualTo(0f).Within(1e-5f), "LegRight renderer must NOT receive LegLeft whip mark.");
+
+            torsoSr.GetPropertyBlock(mpb);
+            Assert.That(mpb.GetFloat("_WhipMarkAmount"), Is.EqualTo(0f).Within(1e-5f), "Torso renderer must NOT receive LegLeft whip mark.");
+            Assert.That(((Vector2)mpb.GetVector("_PinchVector")).sqrMagnitude, Is.EqualTo(0f).Within(1e-5f), "Torso renderer must NOT receive ChestLeft pinch.");
+
+            breastLSr.GetPropertyBlock(mpb);
+            Assert.That(mpb.GetFloat("_WhipMarkAmount"), Is.EqualTo(0f).Within(1e-5f), "BreastLeft renderer must NOT receive LegLeft whip mark.");
+            Assert.That(mpb.GetVector("_PinchVector").x, Is.EqualTo(0.12f).Within(1e-4f), "BreastLeft renderer should receive ChestLeft pinch.");
+            Assert.That(mpb.GetVector("_PinchVector").y, Is.EqualTo(-0.06f).Within(1e-4f));
+        }
     }
 }

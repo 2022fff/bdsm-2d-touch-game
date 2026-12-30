@@ -19,6 +19,9 @@ namespace BDSMGame.Runtime.Toys
         [SerializeField] private DynamicAudioController audioController;
         [SerializeField] private Transform insertionVisualTransform;
         [SerializeField] private SpriteMask insertionDepthMask;
+        [SerializeField] private SpriteRenderer rotorVisualBreastL;
+        [SerializeField] private SpriteRenderer rotorVisualBreastR;
+        [SerializeField] private SpriteRenderer rotorVisualCrotch;
         [SerializeField] private float pinchStrength = 0.08f;
         [SerializeField] private float insertionDragScale = 0.35f;
         [SerializeField] private float insertionVisualTravel = 0.35f;
@@ -41,6 +44,9 @@ namespace BDSMGame.Runtime.Toys
         public bool HasWorldCursorPosition => _hasLastWorldPos;
         public bool BreathCoverToggled { get; private set; }
         public bool ExternalTickDriven { get; set; }
+        public bool IsTouchingGarmentWhileDragging { get; private set; }
+        public BodyZone? ActivePinchZone => _activePinchHitbox != null ? (BodyZone?)_activePinchHitbox.Zone : null;
+        public float BlindStartlePulse { get; private set; }
         public bool IsRightHoldBreathCoverActive =>
             _rightBreathHoldActive
             || (_engine?.ActiveToy != null
@@ -58,6 +64,7 @@ namespace BDSMGame.Runtime.Toys
             if (_engine != null)
             {
                 _engine.OnImpactTriggered -= HandleImpactTriggered;
+                _engine.OnBlindStartle -= HandleBlindStartle;
             }
 
             _engine = engine;
@@ -69,12 +76,44 @@ namespace BDSMGame.Runtime.Toys
             if (_engine != null)
             {
                 _engine.OnImpactTriggered += HandleImpactTriggered;
+                _engine.OnBlindStartle += HandleBlindStartle;
             }
 
             if (insertionVisualTransform != null && !_hasInsertionRestPos)
             {
                 _insertionVisualRestLocalPos = insertionVisualTransform.localPosition;
                 _hasInsertionRestPos = true;
+            }
+        }
+
+        public void BindRig(Transform poseRoot)
+        {
+            insertionVisualTransform = null;
+            insertionDepthMask = null;
+            rotorVisualBreastL = null;
+            rotorVisualBreastR = null;
+            rotorVisualCrotch = null;
+            _hasInsertionRestPos = false;
+
+            if (poseRoot == null)
+            {
+                return;
+            }
+
+            Transform[] all = poseRoot.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                string n = all[i].name;
+                if (n == "InsertionVisual")
+                {
+                    insertionVisualTransform = all[i];
+                    _insertionVisualRestLocalPos = all[i].localPosition;
+                    _hasInsertionRestPos = true;
+                }
+                else if (n == "InsertionDepthMask") insertionDepthMask = all[i].GetComponent<SpriteMask>();
+                else if (n == "RotorVisual_BreastL") rotorVisualBreastL = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "RotorVisual_BreastR") rotorVisualBreastR = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "RotorVisual_Crotch") rotorVisualCrotch = all[i].GetComponent<SpriteRenderer>();
             }
         }
 
@@ -94,6 +133,7 @@ namespace BDSMGame.Runtime.Toys
             if (_engine != null)
             {
                 _engine.OnImpactTriggered -= HandleImpactTriggered;
+                _engine.OnBlindStartle -= HandleBlindStartle;
             }
         }
 
@@ -152,6 +192,8 @@ namespace BDSMGame.Runtime.Toys
 
             HoveredZone = hoveredHitbox != null ? (BodyZone?)hoveredHitbox.Zone : null;
             CurrentCursorSpeed = cursorVelocity.magnitude;
+            IsTouchingGarmentWhileDragging = leftDown && HoveredZone.HasValue && _engine.IsZoneGarmentCovered(HoveredZone.Value);
+            BlindStartlePulse = Mathf.Max(0f, BlindStartlePulse - (dt > 0f ? dt * 2.5f : 0f));
 
             ToyItemData activeToy = _engine.ActiveToy;
             bool isBareHand = activeToy != null && activeToy.Category == ToyCategory.BareHand;
@@ -206,6 +248,7 @@ namespace BDSMGame.Runtime.Toys
 
             UpdateUnderSuitBulge();
             UpdateInsertionVisual();
+            UpdateRotorVisuals(time);
         }
 
         public static BodyZoneHitbox SelectHighestPriorityHitbox(IReadOnlyList<BodyZoneHitbox> candidates)
@@ -311,6 +354,11 @@ namespace BDSMGame.Runtime.Toys
             }
         }
 
+        private void HandleBlindStartle(BodyZone zone)
+        {
+            BlindStartlePulse = 1f;
+        }
+
         private void UpdatePinchWarp(float dt, bool pinching, BodyZoneHitbox hoveredHitbox, Vector2 worldDelta)
         {
             if (_activePinchHitbox != null && (!pinching || hoveredHitbox != _activePinchHitbox))
@@ -319,11 +367,11 @@ namespace BDSMGame.Runtime.Toys
                 if (_activePinchHitbox.LocalPinchOffset.sqrMagnitude <= 0f)
                 {
                     _activePinchHitbox = null;
-                    vfxController?.SetPinchDeform(new Vector2(0.5f, 0.5f), Vector2.zero);
+                    vfxController?.SetPinchDeform(new Vector2(0.5f, 0.5f), Vector2.zero, null);
                 }
                 else
                 {
-                    vfxController?.SetPinchDeform(new Vector2(0.5f, 0.5f), _activePinchHitbox.LocalPinchOffset);
+                    vfxController?.SetPinchDeform(new Vector2(0.5f, 0.5f), _activePinchHitbox.LocalPinchOffset, _activePinchHitbox.Zone);
                 }
             }
 
@@ -334,7 +382,7 @@ namespace BDSMGame.Runtime.Toys
                 {
                     hoveredHitbox.ApplyPinchDisplacement(worldDelta * pinchStrength);
                 }
-                vfxController?.SetPinchDeform(new Vector2(0.5f, 0.5f), hoveredHitbox.LocalPinchOffset);
+                vfxController?.SetPinchDeform(new Vector2(0.5f, 0.5f), hoveredHitbox.LocalPinchOffset, hoveredHitbox.Zone);
             }
         }
 
@@ -389,6 +437,30 @@ namespace BDSMGame.Runtime.Toys
                     insertionVisualTransform.localPosition = _insertionVisualRestLocalPos
                         + new Vector3(0f, _engine.ActiveInsertion.Depth01 * insertionVisualTravel, 0f);
                 }
+            }
+        }
+
+        private void UpdateRotorVisuals(float time)
+        {
+            UpdateSingleRotorVisual(rotorVisualBreastL, AttachmentPoint.BreastLeft, time);
+            UpdateSingleRotorVisual(rotorVisualBreastR, AttachmentPoint.BreastRight, time);
+            UpdateSingleRotorVisual(rotorVisualCrotch, AttachmentPoint.Crotch, time);
+        }
+
+        private void UpdateSingleRotorVisual(SpriteRenderer visual, AttachmentPoint point, float time)
+        {
+            if (visual == null)
+            {
+                return;
+            }
+
+            AttachedRotorState rotor = _engine.GetAttachedRotor(point);
+            bool active = rotor != null;
+            visual.enabled = active;
+            if (active)
+            {
+                float pulse = 1f + 0.08f * rotor.Intensity * Mathf.Sin(time * 45f);
+                visual.transform.localScale = new Vector3(pulse, pulse, 1f);
             }
         }
 

@@ -141,6 +141,8 @@ namespace BDSMGame.Runtime.Audio
         public bool IsBreathingLoopActive => _breathLoopActive;
         public VoiceEventKind CurrentVoiceEvent => _currentVoiceEvent;
         public AudioMixer OptionalMixer => audioMixer;
+        public string LastOneShotSfxName { get; private set; }
+        public event Action<string> OnOneShotSfxPlayed;
 
         private void Awake()
         {
@@ -163,7 +165,8 @@ namespace BDSMGame.Runtime.Audio
             EquipmentStateManager equip,
             float cursorRubSpeed,
             float vibeIntensity,
-            bool vibeUnderSuit)
+            bool vibeUnderSuit,
+            bool isRubbingGarment = false)
         {
             EnsureInitialized();
 
@@ -178,7 +181,13 @@ namespace BDSMGame.Runtime.Audio
                 _isRecovering = true;
             }
 
-            AudioRoutingState state = _logic.Resolve(in phys, mask, equip, cursorRubSpeed, isRecovering: _isRecovering || _currentVoiceEvent == VoiceEventKind.RecoveryGasp);
+            AudioRoutingState state = _logic.Resolve(
+                in phys,
+                mask,
+                equip,
+                cursorRubSpeed,
+                isRecovering: _isRecovering || _currentVoiceEvent == VoiceEventKind.RecoveryGasp,
+                isRubbingGarment: isRubbingGarment);
             CurrentRoutingState = state;
 
             ApplyDsp(state.DspParameters);
@@ -276,7 +285,63 @@ namespace BDSMGame.Runtime.Audio
 
             sfxSource.pitch = Mathf.Clamp(pitch, 0.5f, 2.0f);
             sfxSource.PlayOneShot(clip, Mathf.Clamp01(volume));
+            LastOneShotSfxName = sfxName;
+            OnOneShotSfxPlayed?.Invoke(sfxName);
         }
+
+#if UNITY_EDITOR
+        public void PopulateSerializedClipsFromEditor()
+        {
+            breathLoopClip = LoadClip("breath_loop");
+            latexRubClip = LoadClip("latex_rub");
+            zentaiRubClip = LoadClip("zentai_rub");
+            vibeLoopClip = LoadClip("vibe_loop");
+
+            var states = (BreathAudioState[])Enum.GetValues(typeof(BreathAudioState));
+            breathStateBanks = new BreathStateBank[states.Length];
+            for (int i = 0; i < states.Length; i++)
+            {
+                BreathAudioState state = states[i];
+                breathStateBanks[i] = new BreathStateBank
+                {
+                    State = state,
+                    Clips = LoadClipVariations(GetBreathClipPrefix(state), 3, breathLoopClip)
+                };
+            }
+
+            AudioClip[] moanClear = LoadClipVariations("moan_clear", 3, LoadClip("moan_clear"));
+            AudioClip[] moanGagged = LoadClipVariations("moan_gagged", 3, LoadClip("moan_gagged"));
+            AudioClip[] moanOral = LoadClipVariations("moan_oral", 3, LoadClip("moan_oral"));
+            AudioClip gagCoughSingle = LoadClip("gag_cough");
+            AudioClip[] gagCough = LoadClipVariations("gag_cough", 3, gagCoughSingle);
+
+            clearVoiceBank = new MouthVoiceBank();
+            gaggedVoiceBank = new MouthVoiceBank();
+            oralFilledVoiceBank = new MouthVoiceBank();
+            PopulateBankDefaults(clearVoiceBank, moanClear, gagCough);
+            PopulateBankDefaults(gaggedVoiceBank, moanGagged.Length > 0 ? moanGagged : moanClear, gagCough);
+            PopulateBankDefaults(oralFilledVoiceBank, moanOral.Length > 0 ? moanOral : moanGagged, gagCough);
+
+            var sfxList = new List<NamedSfxClip>();
+            AddSerializedSfx(sfxList, "zipper", LoadClip("zipper"));
+            AddSerializedSfx(sfxList, "wet_pull", LoadClip("wet_pull"));
+            AddSerializedSfx(sfxList, "whip_hit", LoadClip("whip_hit"));
+            AddSerializedSfx(sfxList, "chain_creak", LoadClip("chain_creak"));
+            AddSerializedSfx(sfxList, "gag_cough", gagCoughSingle);
+            AddSerializedSfx(sfxList, "valve", LoadClip("valve") ?? LoadClip("wet_pull"));
+            namedSfxClips = sfxList.ToArray();
+
+            EditorUtility.SetDirty(this);
+        }
+
+        private static void AddSerializedSfx(List<NamedSfxClip> list, string name, AudioClip clip)
+        {
+            if (clip != null)
+            {
+                list.Add(new NamedSfxClip { Name = name, Clip = clip });
+            }
+        }
+#endif
 
         private void ApplyDsp(MaskDspParameters dsp)
         {

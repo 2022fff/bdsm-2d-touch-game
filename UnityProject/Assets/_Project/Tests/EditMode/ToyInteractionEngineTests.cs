@@ -99,9 +99,9 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(engine.TryAttachRotor(AttachmentPoint.Crotch, rotor, 0.8f, VibePattern.Continuous), Is.True);
             float stimThree = engine.ComputeFrameStimulation(0.1f, 1f, null, Vector2.zero, false, false, false, out _);
 
-            Assert.That(stimOne, Is.EqualTo(5f).Within(0.01f));
-            Assert.That(stimTwo, Is.EqualTo(11f).Within(0.01f));
-            Assert.That(stimThree, Is.EqualTo(19f).Within(0.01f));
+            Assert.That(stimOne, Is.EqualTo(6.75f).Within(0.01f));
+            Assert.That(stimTwo, Is.EqualTo(14.85f).Within(0.01f));
+            Assert.That(stimThree, Is.EqualTo(27.65f).Within(0.01f));
             Assert.That(engine.GetAttachedRotor(AttachmentPoint.BreastLeft).IsUnderSuit, Is.False);
             Assert.That(engine.GetAttachedRotor(AttachmentPoint.BreastRight).IsUnderSuit, Is.False);
             Assert.That(engine.GetAttachedRotor(AttachmentPoint.Crotch).IsUnderSuit, Is.False);
@@ -112,7 +112,7 @@ namespace BDSMGame.Tests.EditMode
             equip.SetSuitCrotchStyle(CrotchStyle.SeamlessSolid);
 
             float stimUnderSuit = engine.ComputeFrameStimulation(0.1f, 1f, null, Vector2.zero, false, false, false, out _);
-            Assert.That(stimUnderSuit, Is.EqualTo(19f).Within(0.01f));
+            Assert.That(stimUnderSuit, Is.EqualTo(27.65f).Within(0.01f));
             Assert.That(engine.GetAttachedRotor(AttachmentPoint.BreastLeft).IsUnderSuit, Is.True);
             Assert.That(engine.GetAttachedRotor(AttachmentPoint.BreastRight).IsUnderSuit, Is.True);
             Assert.That(engine.GetAttachedRotor(AttachmentPoint.Crotch).IsUnderSuit, Is.True);
@@ -255,17 +255,17 @@ namespace BDSMGame.Tests.EditMode
                 eventMark = mark;
             };
 
-            // Bare torso -> 1.0x
+            // Bare torso -> 1.0x exposure * 0.8x Torso zone sensitivity
             float bareStim = engine.TriggerImpact(BodyZone.Torso, crop);
-            Assert.That(bareStim, Is.EqualTo(20f).Within(0.01f));
+            Assert.That(bareStim, Is.EqualTo(20f * 0.8f).Within(0.01f));
             Assert.That(eventZone, Is.EqualTo(BodyZone.Torso));
             Assert.That(eventMark, Is.EqualTo(0.6f).Within(0.01f));
 
-            // LatexCovered torso -> 0.72x
+            // LatexCovered torso -> 0.72x exposure * 0.8x Torso zone sensitivity
             var suit = MakeSuit(SuitMaterialType.Latex);
             equip.Equip(EquipSlot.BaseSuit, suit, animate: false);
             float latexStim = engine.TriggerImpact(BodyZone.Torso, crop);
-            Assert.That(latexStim, Is.EqualTo(20f * 0.72f).Within(0.01f));
+            Assert.That(latexStim, Is.EqualTo(20f * 0.72f * 0.8f).Within(0.01f));
             Assert.That(eventMark, Is.EqualTo(0.6f * 0.72f).Within(0.01f));
         }
 
@@ -282,6 +282,73 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(ToyToolController.SelectHighestPriorityHitbox(new[] { head, face }), Is.EqualTo(face));
             Assert.That(ToyToolController.SelectHighestPriorityHitbox(new[] { head, face, mouth, eyes }), Is.EqualTo(eyes));
             Assert.That(ToyToolController.SelectHighestPriorityHitbox(new[] { head, face, mouth }), Is.EqualTo(mouth));
+        }
+
+        [Test]
+        public void BodyZoneSensitivity_CrotchAndChestStimulateFasterThanLimbs()
+        {
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.Crotch), Is.EqualTo(1.6f).Within(0.001f));
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.ChestLeft), Is.EqualTo(1.35f).Within(0.001f));
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.ChestRight), Is.EqualTo(1.35f).Within(0.001f));
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.Mouth), Is.EqualTo(1.1f).Within(0.001f));
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.Neck), Is.EqualTo(1.1f).Within(0.001f));
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.Torso), Is.EqualTo(0.8f).Within(0.001f));
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.Face), Is.EqualTo(0.7f).Within(0.001f));
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.LegLeft), Is.EqualTo(0.45f).Within(0.001f));
+            Assert.That(ToyInteractionEngine.GetZoneSensitivity(BodyZone.ArmRight), Is.EqualTo(0.45f).Within(0.001f));
+
+            var equip = new EquipmentStateManager();
+            var mask = new MaskSystemController(equip);
+            var engine = new ToyInteractionEngine(equip, mask);
+            var vibe = MakeToy("vibe_sens", ToyCategory.HandheldVibe, baseStimRate: 10f);
+            engine.SelectActiveToy(vibe);
+            engine.HandheldIntensity = 1f;
+            engine.HandheldPattern = VibePattern.Continuous;
+
+            float crotchStim = engine.ComputeFrameStimulation(0.1f, 0f, BodyZone.Crotch, Vector2.zero, true, false, false, out _);
+            float chestStim = engine.ComputeFrameStimulation(0.1f, 0.1f, BodyZone.ChestLeft, Vector2.zero, true, false, false, out _);
+            float legStim = engine.ComputeFrameStimulation(0.1f, 0.2f, BodyZone.LegLeft, Vector2.zero, true, false, false, out _);
+
+            Assert.That(crotchStim, Is.GreaterThan(chestStim));
+            Assert.That(chestStim, Is.GreaterThan(legStim));
+            Assert.That(crotchStim / legStim, Is.EqualTo(1.6f / 0.45f).Within(0.01f));
+        }
+
+        [Test]
+        public void BlindfoldedFreshTouch_FiresOnBlindStartle()
+        {
+            var equip = new EquipmentStateManager();
+            var mask = new MaskSystemController(equip);
+            var engine = new ToyInteractionEngine(equip, mask);
+            var hand = MakeToy("hand_startle", ToyCategory.BareHand, baseStimRate: 8f);
+            engine.SelectActiveToy(hand);
+
+            var startleZones = new List<BodyZone>();
+            engine.OnBlindStartle += z => startleZones.Add(z);
+
+            // Clear vision -> no startle
+            engine.ComputeFrameStimulation(0.1f, 0f, BodyZone.Torso, Vector2.zero, true, false, false, out _);
+            Assert.That(startleZones.Count, Is.EqualTo(0));
+
+            // Equip blindfold mask (Blind vision)
+            var blindMask = MakeMask(defaultPeephole: false);
+            mask.EquipMask(blindMask, animate: false);
+            Assert.That(mask.ComputeVisionState(), Is.EqualTo(VisionState.Blind));
+
+            // Release touch for < 1.5s -> should NOT startle yet
+            engine.ComputeFrameStimulation(0.5f, 0.5f, null, Vector2.zero, false, false, false, out _);
+            engine.ComputeFrameStimulation(0.1f, 0.6f, BodyZone.ChestLeft, Vector2.zero, true, false, false, out _);
+            Assert.That(startleZones.Count, Is.EqualTo(0));
+
+            // Release touch for >= 1.5s -> fresh touch fires OnBlindStartle once
+            engine.ComputeFrameStimulation(1.6f, 2.2f, null, Vector2.zero, false, false, false, out _);
+            engine.ComputeFrameStimulation(0.1f, 2.3f, BodyZone.Waist, Vector2.zero, true, false, false, out _);
+            Assert.That(startleZones.Count, Is.EqualTo(1));
+            Assert.That(startleZones[0], Is.EqualTo(BodyZone.Waist));
+
+            // Holding touch on next frame does NOT re-fire
+            engine.ComputeFrameStimulation(0.1f, 2.4f, BodyZone.Waist, Vector2.zero, true, false, false, out _);
+            Assert.That(startleZones.Count, Is.EqualTo(1));
         }
     }
 }

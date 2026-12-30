@@ -521,5 +521,50 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(climaxCount, Is.EqualTo(1));
             Assert.That(reportedIntensity, Is.EqualTo(expectedIntensity).Within(1e-4f));
         }
+
+        [Test]
+        public void ManualEdgingWithoutEdgeLock_AccumulatesEdgeTensionAndTriggersBegging()
+        {
+            var sim = new PhysiologySimulation(_config);
+            int beggingPulses = 0;
+            sim.OnBeggingPulse += _ => beggingPulses++;
+
+            var stimInput = PhysiologyInput.Default;
+            stimInput.RawStimulation = 24f;
+            stimInput.EdgeLockEnabled = false;
+
+            var pauseInput = PhysiologyInput.Default;
+            pauseInput.RawStimulation = 0f;
+            pauseInput.EdgeLockEnabled = false;
+
+            // Manually edge repeatedly inside [85, 97] with EdgeLock OFF (stop before 100, let cool slightly, resume)
+            for (int cycle = 0; cycle < 8; cycle++)
+            {
+                for (int i = 0; i < 60 && sim.Current.Arousal < 95f; i++)
+                {
+                    sim.Tick(0.1f, stimInput);
+                    Assert.That(sim.Current.ArousalState, Is.Not.EqualTo(ArousalState.Climax));
+                }
+
+                // Pause right at the edge until arousal drops near EdgeZoneMin
+                for (int i = 0; i < 25 && sim.Current.Arousal > 86f; i++)
+                {
+                    sim.Tick(0.1f, pauseInput);
+                }
+            }
+
+            Assert.That(sim.Current.ArousalState, Is.Not.EqualTo(ArousalState.Climax));
+            Assert.That(sim.Current.EdgeCount, Is.GreaterThanOrEqualTo(2), "Manual edging without EdgeLock should increment EdgeCount.");
+            Assert.That(sim.Current.EdgeTension, Is.GreaterThanOrEqualTo(_config.BeggingEdgeThreshold), "Manual edging without EdgeLock should build EdgeTension to begging threshold.");
+            Assert.That(sim.Current.IsBegging, Is.True, "Manual edging without EdgeLock should trigger begging.");
+            Assert.That(beggingPulses, Is.GreaterThanOrEqualTo(1));
+
+            // Pushing past 100 without EdgeLock still naturally enters Climax
+            for (int i = 0; i < 30 && sim.Current.ArousalState != ArousalState.Climax; i++)
+            {
+                sim.Tick(0.1f, stimInput);
+            }
+            Assert.That(sim.Current.ArousalState, Is.EqualTo(ArousalState.Climax));
+        }
     }
 }

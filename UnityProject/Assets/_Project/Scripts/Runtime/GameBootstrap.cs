@@ -39,6 +39,15 @@ namespace BDSMGame.Runtime
         private float _gagPulse;
         private float _insertionReflexPulse;
         private float _afterglowTwitch;
+        private float _blindStartleTwitch;
+        private float _stimMoanTimer;
+        private float _idleMoanTimer;
+        private float _lastChestZipper;
+        private float _lastCrotchZipper;
+        private float _lastAirValve;
+        private float _zipperSfxCooldown;
+        private float _valveSfxCooldown;
+        private float _chainCreakTimer;
 
         public PhysiologyConfig PhysiologyConfig { get; private set; }
         public PhysiologySimulation Physiology { get; private set; }
@@ -171,6 +180,9 @@ namespace BDSMGame.Runtime
 
             AutoDiscoverAdapters();
             SubscribeCoreEvents();
+            _lastChestZipper = Equipment.ChestZipperOpen;
+            _lastCrotchZipper = Equipment.CrotchZipperOpen;
+            _lastAirValve = MaskSystem.AirValveOpen;
 
             if (toyToolController != null)
             {
@@ -225,6 +237,7 @@ namespace BDSMGame.Runtime
                 facialRigController?.BindRig(activePoseRoot);
                 garmentVisuals?.BindRig(activePoseRoot.transform);
                 vfxController?.BindRig(activePoseRoot.transform);
+                toyToolController?.BindRig(activePoseRoot.transform);
             }
 
             if (toyToolController != null && Toys != null)
@@ -283,6 +296,7 @@ namespace BDSMGame.Runtime
             _gagPulse = Mathf.Max(0f, _gagPulse - pulseDecay);
             _insertionReflexPulse = Mathf.Max(0f, _insertionReflexPulse - pulseDecay);
             _afterglowTwitch = Mathf.Max(0f, _afterglowTwitch - pulseDecay);
+            _blindStartleTwitch = Mathf.Max(0f, _blindStartleTwitch - pulseDecay);
             if (snap.ArousalState == ArousalState.Afterglow && rawStim > 0f)
             {
                 _afterglowTwitch = 1f;
@@ -302,7 +316,7 @@ namespace BDSMGame.Runtime
                 ActiveRotorIntensity = maxRotor,
                 InsertionReflexPulse = _insertionReflexPulse,
                 GagPulse = _gagPulse,
-                AfterglowTouchTwitch = _afterglowTwitch
+                AfterglowTouchTwitch = Mathf.Max(_afterglowTwitch, _blindStartleTwitch)
             };
 
             ProceduralMotionOutput motion = MotionSolver.Evaluate(time, motionInput);
@@ -345,10 +359,94 @@ namespace BDSMGame.Runtime
             float handheldHum = rawStim > 0f && Toys.ActiveToy != null && Toys.ActiveToy.Category == ToyCategory.HandheldVibe
                 ? Toys.HandheldIntensity
                 : 0f;
-            audioController?.TickAudio(snap, MaskSystem, Equipment, cursorSpeed, Mathf.Max(maxRotor, handheldHum), anyRotorUnderSuit);
+            bool isRubbingGarment = toyToolController != null && toyToolController.IsTouchingGarmentWhileDragging;
+            audioController?.TickAudio(snap, MaskSystem, Equipment, cursorSpeed, Mathf.Max(maxRotor, handheldHum), anyRotorUnderSuit, isRubbingGarment);
+            TickLiveAudioTriggers(safeDt, in snap, rawStim, armsRestrained, motion.RestraintChainTension);
             hudController?.TickHud(safeDt, snap);
 
             return snap;
+        }
+
+        private void TickLiveAudioTriggers(
+            float dt,
+            in PhysiologySnapshot snap,
+            float rawStim,
+            bool armsRestrained,
+            float chainTension)
+        {
+            if (dt <= 0f)
+            {
+                return;
+            }
+
+            bool conscious = snap.ConsciousnessState != ConsciousnessState.Unconscious;
+            if (conscious && rawStim > 2f)
+            {
+                float stimCadence = Mathf.Lerp(3.5f, 2.0f, Mathf.Clamp01(snap.Arousal / 100f));
+                _stimMoanTimer += dt;
+                if (_stimMoanTimer >= stimCadence)
+                {
+                    _stimMoanTimer = 0f;
+                    audioController?.SyncRouting(snap, MaskSystem, Equipment);
+                    audioController?.PlayVoiceEvent(VoiceEventKind.StimulatedMoan, false);
+                }
+                _idleMoanTimer = 0f;
+            }
+            else if (conscious && snap.Arousal >= 25f && rawStim <= 2f)
+            {
+                float idleCadence = Mathf.Lerp(8.0f, 5.0f, Mathf.Clamp01((snap.Arousal - 25f) / 75f));
+                _idleMoanTimer += dt;
+                if (_idleMoanTimer >= idleCadence)
+                {
+                    _idleMoanTimer = 0f;
+                    audioController?.SyncRouting(snap, MaskSystem, Equipment);
+                    audioController?.PlayVoiceEvent(VoiceEventKind.IdleMoan, false);
+                }
+                _stimMoanTimer = 0f;
+            }
+            else
+            {
+                _stimMoanTimer = 0f;
+                _idleMoanTimer = 0f;
+            }
+
+            _zipperSfxCooldown = Mathf.Max(0f, _zipperSfxCooldown - dt);
+            if (Mathf.Abs(Equipment.ChestZipperOpen - _lastChestZipper) > 0.05f
+                || Mathf.Abs(Equipment.CrotchZipperOpen - _lastCrotchZipper) > 0.05f)
+            {
+                _lastChestZipper = Equipment.ChestZipperOpen;
+                _lastCrotchZipper = Equipment.CrotchZipperOpen;
+                if (_zipperSfxCooldown <= 0f)
+                {
+                    audioController?.PlayOneShotSfx("zipper");
+                    _zipperSfxCooldown = 0.35f;
+                }
+            }
+
+            _valveSfxCooldown = Mathf.Max(0f, _valveSfxCooldown - dt);
+            if (Mathf.Abs(MaskSystem.AirValveOpen - _lastAirValve) > 0.05f)
+            {
+                _lastAirValve = MaskSystem.AirValveOpen;
+                if (_valveSfxCooldown <= 0f)
+                {
+                    audioController?.PlayOneShotSfx("valve");
+                    _valveSfxCooldown = 0.35f;
+                }
+            }
+
+            if (armsRestrained && snap.ConsciousnessState == ConsciousnessState.Struggling && chainTension > 0.45f)
+            {
+                _chainCreakTimer -= dt;
+                if (_chainCreakTimer <= 0f)
+                {
+                    audioController?.PlayOneShotSfx("chain_creak", Mathf.Clamp01(0.45f + chainTension * 0.45f));
+                    _chainCreakTimer = 1.6f;
+                }
+            }
+            else
+            {
+                _chainCreakTimer = 0f;
+            }
         }
 
         public OutfitItemData GetDefaultOutfit(EquipSlot slot)
@@ -431,6 +529,8 @@ namespace BDSMGame.Runtime
             MaskSystem.OnInsertionReflex += HandleInsertionReflex;
             MaskSystem.OnMucusStrandSnapped += HandleMucusStrandSnapped;
             Toys.OnImpactTriggered += HandleImpactTriggered;
+            Toys.OnInsertionRetracted += HandleInsertionRetracted;
+            Toys.OnBlindStartle += HandleBlindStartle;
         }
 
         private void UnsubscribeCoreEvents()
@@ -452,6 +552,8 @@ namespace BDSMGame.Runtime
             if (Toys != null)
             {
                 Toys.OnImpactTriggered -= HandleImpactTriggered;
+                Toys.OnInsertionRetracted -= HandleInsertionRetracted;
+                Toys.OnBlindStartle -= HandleBlindStartle;
             }
         }
 
@@ -509,11 +611,30 @@ namespace BDSMGame.Runtime
                 ? Toys.ActiveToy.BaseStimulationRate
                 : 16f;
             float exposureMult = ToyInteractionEngine.GetExposureMultiplier(Equipment.GetZoneExposure(zone));
-            Physiology.ApplyInstantStimulus(baseRate * exposureMult, 10f * exposureMult);
+            float zoneSens = ToyInteractionEngine.GetZoneSensitivity(zone);
+            Physiology.ApplyInstantStimulus(baseRate * exposureMult * zoneSens, 10f * exposureMult);
             vfxController?.AddWhipMark(zone, whipMarkIntensity);
             audioController?.PlayOneShotSfx("whip_hit", Mathf.Clamp01(0.55f + whipMarkIntensity * 0.45f));
             audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.ScreamImpact, Physiology.Current.ConsciousnessState == ConsciousnessState.Unconscious);
+        }
+
+        private void HandleInsertionRetracted(BodyZone zone)
+        {
+            audioController?.PlayOneShotSfx("wet_pull");
+        }
+
+        private void HandleBlindStartle(BodyZone zone)
+        {
+            if (Physiology.Current.ConsciousnessState == ConsciousnessState.Unconscious)
+            {
+                return;
+            }
+
+            _blindStartleTwitch = 1f;
+            Physiology.ApplyInstantStimulus(2f * ToyInteractionEngine.GetZoneSensitivity(zone), 14f);
+            audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
+            audioController?.PlayVoiceEvent(VoiceEventKind.StimulatedMoan, false);
         }
 
         private void AutoDiscoverAdapters()

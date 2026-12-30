@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using BDSMGame.Core.Equipment;
 using BDSMGame.Core.Physiology;
 using BDSMGame.Core.Residue;
+using BDSMGame.Runtime.Character;
 using UnityEngine;
 
 namespace BDSMGame.Runtime.VFX
@@ -58,6 +59,7 @@ namespace BDSMGame.Runtime.VFX
         private MaterialPropertyBlock _mpb;
         private Vector2 _pinchCenter = new Vector2(0.5f, 0.5f);
         private Vector2 _pinchVector;
+        private BodyZone? _activePinchZone;
         private float _faceFlush;
         private float _facePallor;
         private float _lipCyanosis;
@@ -79,6 +81,8 @@ namespace BDSMGame.Runtime.VFX
             mouthAnchor = null;
             nostrilAnchor = null;
             expressionRenderer = null;
+            mucusStrandRenderer = null;
+            mucusDropletBurst = null;
             skinRenderers = Array.Empty<SpriteRenderer>();
             lipRenderers = Array.Empty<SpriteRenderer>();
 
@@ -92,6 +96,8 @@ namespace BDSMGame.Runtime.VFX
                 if (n == "MouthAnchor") mouthAnchor = tr;
                 else if (n == "NostrilAnchor") nostrilAnchor = tr;
                 else if (n == "FaceBase") expressionRenderer = tr.GetComponent<SpriteRenderer>();
+                else if (n == "MucusStrand") mucusStrandRenderer = tr.GetComponent<LineRenderer>();
+                else if (n == "MucusDropletBurst") mucusDropletBurst = tr.GetComponent<ParticleSystem>();
 
                 var sr = tr.GetComponent<SpriteRenderer>();
                 if (sr == null)
@@ -113,6 +119,45 @@ namespace BDSMGame.Runtime.VFX
             lipRenderers = lipList.ToArray();
         }
 
+        public static BodyZone ResolveRendererZone(SpriteRenderer sr)
+        {
+            if (sr == null)
+            {
+                return BodyZone.Torso;
+            }
+
+            string n = sr.name;
+            if (n == "Head" || n == "FaceBase" || n == "Jaw" || n == "EyelidL" || n == "EyelidR") return BodyZone.Face;
+            if (n == "BreastLeft" || n == "ChestLeft") return BodyZone.ChestLeft;
+            if (n == "BreastRight" || n == "ChestRight") return BodyZone.ChestRight;
+            if (n == "Torso") return BodyZone.Torso;
+            if (n == "Waist") return BodyZone.Waist;
+            if (n == "Crotch") return BodyZone.Crotch;
+            if (n == "Neck") return BodyZone.Neck;
+            if (n == "ArmLeft" || n == "UpperArmL" || n == "ForearmL" || n == "HandL") return BodyZone.ArmLeft;
+            if (n == "ArmRight" || n == "UpperArmR" || n == "ForearmR" || n == "HandR") return BodyZone.ArmRight;
+            if (n == "LegLeft" || n == "ThighL" || n == "ShinL" || n == "FootL") return BodyZone.LegLeft;
+            if (n == "LegRight" || n == "ThighR" || n == "ShinR" || n == "FootR") return BodyZone.LegRight;
+
+            BodyZoneHitbox hitbox = sr.GetComponentInParent<BodyZoneHitbox>();
+            if (hitbox != null)
+            {
+                return hitbox.Zone;
+            }
+
+            Transform p = sr.transform.parent;
+            while (p != null)
+            {
+                if (p.name == "HandL" || p.name == "ForearmL" || p.name == "UpperArmL") return BodyZone.ArmLeft;
+                if (p.name == "HandR" || p.name == "ForearmR" || p.name == "UpperArmR") return BodyZone.ArmRight;
+                if (p.name == "ShinL" || p.name == "ThighL") return BodyZone.LegLeft;
+                if (p.name == "ShinR" || p.name == "ThighR") return BodyZone.LegRight;
+                p = p.parent;
+            }
+
+            return BodyZone.Torso;
+        }
+
         private static bool IsFaceSkinRenderer(string n)
         {
             return n == "Head"
@@ -122,17 +167,17 @@ namespace BDSMGame.Runtime.VFX
                 || n == "EyelidR";
         }
 
-        private static bool IsExcludedFromSkin(string n)
+        public static bool IsExcludedFromSkin(string n)
         {
             return n == "Hair"
-                || n == "SuitOverlay"
-                || n == "MaskOverlay"
-                || n == "OuterGearOverlay"
                 || n == "MouthInterior"
                 || n == "Tongue"
-                || n == "FaceFlushOverlay"
                 || n == "UpperLip"
                 || n == "LowerLip"
+                || n == "InsertionVisual"
+                || n.EndsWith("Overlay", StringComparison.Ordinal)
+                || n.EndsWith("Backdrop", StringComparison.Ordinal)
+                || n.StartsWith("RotorVisual", StringComparison.Ordinal)
                 || n.StartsWith("EyeWhite", StringComparison.Ordinal)
                 || n.StartsWith("Pupil", StringComparison.Ordinal)
                 || n.StartsWith("EyeHighlight", StringComparison.Ordinal)
@@ -146,10 +191,11 @@ namespace BDSMGame.Runtime.VFX
             _lipCyanosis = Mathf.Clamp01(lipCyanosis);
         }
 
-        public void SetPinchDeform(Vector2 uvCenter, Vector2 vector)
+        public void SetPinchDeform(Vector2 uvCenter, Vector2 vector, BodyZone? zone = null)
         {
             _pinchCenter = uvCenter;
             _pinchVector = vector;
+            _activePinchZone = zone;
         }
 
         public void AddWhipMark(BodyZone zone, float intensity)
@@ -250,7 +296,6 @@ namespace BDSMGame.Runtime.VFX
 
             float sweatGloss = Mathf.Clamp01(Mathf.Max(bodySweat, breathing01 * 0.35f));
             float bodyResidue = Mathf.Clamp01(Mathf.Max(bodySweat, Mathf.Max(bodyMucus, bodyLoveJuice)));
-            float peakWhip = GetPeakWhipMark();
 
             if (hasSkin)
             {
@@ -263,6 +308,18 @@ namespace BDSMGame.Runtime.VFX
                     }
 
                     bool isFace = IsFaceSkinRenderer(sr.name);
+                    BodyZone zone = ResolveRendererZone(sr);
+                    float zoneWhip = GetWhipMarkIntensity(zone);
+                    if (zone == BodyZone.Face)
+                    {
+                        zoneWhip = Mathf.Max(zoneWhip, GetWhipMarkIntensity(BodyZone.Head));
+                    }
+
+                    bool applyPinch = !_activePinchZone.HasValue
+                        || _activePinchZone.Value == zone
+                        || (zone == BodyZone.Face && (_activePinchZone.Value == BodyZone.Head || _activePinchZone.Value == BodyZone.Eyes || _activePinchZone.Value == BodyZone.Mouth));
+                    Vector4 pinchVec = applyPinch ? new Vector4(_pinchVector.x, _pinchVector.y, 0f, 0f) : Vector4.zero;
+
                     sr.GetPropertyBlock(_mpb);
                     _mpb.SetFloat(BlushAmountId, blush);
                     _mpb.SetFloat(CyanosisTintId, cyanosis);
@@ -271,9 +328,9 @@ namespace BDSMGame.Runtime.VFX
                     _mpb.SetFloat(LipCyanosisAmountId, 0f);
                     _mpb.SetFloat(SweatGlossId, sweatGloss);
                     _mpb.SetFloat(BodyResidueAmountId, bodyResidue);
-                    _mpb.SetFloat(WhipMarkAmountId, peakWhip);
+                    _mpb.SetFloat(WhipMarkAmountId, zoneWhip);
                     _mpb.SetVector(PinchCenterId, new Vector4(_pinchCenter.x, _pinchCenter.y, 0f, 0f));
-                    _mpb.SetVector(PinchVectorId, new Vector4(_pinchVector.x, _pinchVector.y, 0f, 0f));
+                    _mpb.SetVector(PinchVectorId, pinchVec);
                     sr.SetPropertyBlock(_mpb);
                 }
             }

@@ -25,10 +25,14 @@ namespace BDSMGame.Editor
     {
         private const string SpritesDir = "Assets/_Project/Placeholders/Sprites";
         private const string AudioDir = "Assets/_Project/Placeholders/Audio";
+        private const string MaterialsDir = "Assets/_Project/Materials";
         private const string DataPosesDir = "Assets/_Project/Data/Poses";
         private const string PrefabsPosesDir = "Assets/_Project/Prefabs/Poses";
         private const string ScenesDir = "Assets/_Project/Scenes";
 
+        public const string SkinMaterialPath = MaterialsDir + "/Mat_CharacterSkin2D.mat";
+        public const string GarmentMaterialPath = MaterialsDir + "/Mat_Garment2D.mat";
+        public const string MucusMaterialPath = MaterialsDir + "/Mat_MucusStrand2D.mat";
         public const string ProfileAssetPath = DataPosesDir + "/PoseProfile_XFrameRestraint.asset";
         public const string PrefabAssetPath = PrefabsPosesDir + "/Pose_XFrameRestraint.prefab";
         public const string SceneAssetPath = ScenesDir + "/MainPlayScene.unity";
@@ -159,7 +163,20 @@ namespace BDSMGame.Editor
             new SpriteSpec("MouthInterior", 28, 20, new Color(0.45f, 0.12f, 0.18f), new Color(0.26f, 0.07f, 0.11f), false),
             new SpriteSpec("Tongue", 20, 22, new Color(0.92f, 0.44f, 0.50f), new Color(0.62f, 0.22f, 0.28f), true, new Vector2(0.5f, 0.85f)),
             new SpriteSpec("Lip", 30, 10, new Color(0.88f, 0.42f, 0.48f), new Color(0.56f, 0.22f, 0.28f), true),
-            new SpriteSpec("Jaw", 48, 24, new Color(0.97f, 0.85f, 0.80f), new Color(0.45f, 0.30f, 0.28f), false)
+            new SpriteSpec("Jaw", 48, 24, new Color(0.97f, 0.85f, 0.80f), new Color(0.45f, 0.30f, 0.28f), false),
+            new SpriteSpec("SuitOverlay", 176, 360, new Color(0.88f, 0.88f, 0.90f), new Color(0.25f, 0.25f, 0.30f), true),
+            new SpriteSpec("MaskOverlay", 128, 152, new Color(0.88f, 0.88f, 0.90f), new Color(0.22f, 0.22f, 0.26f), false),
+            new SpriteSpec("OuterGearOverlay", 170, 224, new Color(0.84f, 0.84f, 0.86f), new Color(0.18f, 0.16f, 0.20f), true),
+            new SpriteSpec("CollarOverlay", 78, 34, new Color(0.84f, 0.84f, 0.86f), new Color(0.18f, 0.16f, 0.20f), true),
+            new SpriteSpec("EyesOverlay", 98, 34, new Color(0.82f, 0.82f, 0.86f), new Color(0.15f, 0.14f, 0.18f), true),
+            new SpriteSpec("MouthExternalOverlay", 60, 38, new Color(0.86f, 0.84f, 0.86f), new Color(0.20f, 0.16f, 0.20f), false),
+            new SpriteSpec("LimbWearOverlay", 230, 280, new Color(0.86f, 0.86f, 0.88f), new Color(0.22f, 0.22f, 0.26f), true),
+            new SpriteSpec("RestraintsOverlay", 220, 140, new Color(0.80f, 0.80f, 0.84f), new Color(0.16f, 0.16f, 0.20f), true),
+            new SpriteSpec("InsertionVisual", 38, 128, new Color(0.92f, 0.44f, 0.62f), new Color(0.52f, 0.18f, 0.30f), true),
+            new SpriteSpec("RotorVisual", 28, 38, new Color(0.95f, 0.34f, 0.56f), new Color(0.45f, 0.12f, 0.24f), false),
+            new SpriteSpec("XFrameBackdrop", 380, 560, new Color(0.20f, 0.14f, 0.14f), new Color(0.08f, 0.05f, 0.06f), true),
+            new SpriteSpec("ChairBackdrop", 340, 440, new Color(0.18f, 0.15f, 0.20f), new Color(0.08f, 0.06f, 0.10f), true),
+            new SpriteSpec("StandingFrameBackdrop", 280, 560, new Color(0.18f, 0.18f, 0.22f), new Color(0.07f, 0.07f, 0.10f), true)
         };
 
         private static AudioSpec[] GetPlaceholderAudioSpecs() => new[]
@@ -213,6 +230,7 @@ namespace BDSMGame.Editor
         {
             EnsureFolder(SpritesDir);
             EnsureFolder(AudioDir);
+            EnsureFolder(MaterialsDir);
             EnsureFolder(DataPosesDir);
             EnsureFolder(PrefabsPosesDir);
             EnsureFolder(ScenesDir);
@@ -222,6 +240,10 @@ namespace BDSMGame.Editor
             GenerateAudioClips(GetPlaceholderAudioSpecs());
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             ConfigureSpriteImporters(spriteSpecs);
+
+            Material skinMat = CreateOrUpdateMaterial(SkinMaterialPath, "BDSMGame/CharacterSkin2D");
+            Material garmentMat = CreateOrUpdateMaterial(GarmentMaterialPath, "BDSMGame/Garment2D");
+            Material mucusMat = CreateOrUpdateMaterial(MucusMaterialPath, "BDSMGame/MucusStrand2D");
 
             var sprites = LoadBodySprites(spriteSpecs);
             PoseLayoutSpec[] layouts = GetPoseLayouts();
@@ -233,15 +255,16 @@ namespace BDSMGame.Editor
                 {
                     PoseId = layout.PoseId,
                     Profile = CreateOrUpdatePoseProfile(layout),
-                    Prefab = CreateOrUpdatePosePrefab(layout, sprites)
+                    Prefab = CreateOrUpdatePosePrefab(layout, sprites, skinMat, garmentMat, mucusMat)
                 };
             }
 
             CreateOrUpdateMainScene(poseEntries);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SceneAssetPath, true) };
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            Debug.Log("[PlaceholderAssetGenerator] Generated placeholder PNGs, WAVs, all 4 PoseProfiles & Pose prefabs, and MainPlayScene.");
+            Debug.Log("[PlaceholderAssetGenerator] Generated placeholder PNGs, WAVs, Materials, all 4 PoseProfiles & Pose prefabs, MainPlayScene, and EditorBuildSettings.");
         }
 
         private static void GenerateSprites(SpriteSpec[] spriteSpecs)
@@ -427,7 +450,29 @@ namespace BDSMGame.Editor
             return profile;
         }
 
-        private static GameObject CreateOrUpdatePosePrefab(PoseLayoutSpec layout, Dictionary<string, Sprite> sprites)
+        private static Material CreateOrUpdateMaterial(string assetPath, string shaderName)
+        {
+            Shader shader = Shader.Find(shaderName);
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, assetPath);
+            }
+            else if (shader != null && mat.shader != shader)
+            {
+                mat.shader = shader;
+                EditorUtility.SetDirty(mat);
+            }
+            return mat;
+        }
+
+        private static GameObject CreateOrUpdatePosePrefab(
+            PoseLayoutSpec layout,
+            Dictionary<string, Sprite> sprites,
+            Material skinMat,
+            Material garmentMat,
+            Material mucusMat)
         {
             var root = new GameObject("Pose_" + layout.Key);
             try
@@ -435,11 +480,24 @@ namespace BDSMGame.Editor
                 Transform rigRoot = CreateChild(root.transform, "RigRoot", Vector3.zero);
                 Transform pelvis = CreateChild(rigRoot, "Pelvis", layout.PelvisPos);
 
+                if (layout.PoseId == PoseId.XFrameRestraint)
+                {
+                    CreateSpriteOnly(root.transform, "XFrameBackdrop", new Vector3(0f, 0.35f, 0f), sprites["XFrameBackdrop"], -10);
+                }
+                else if (layout.PoseId == PoseId.ChairSpread)
+                {
+                    CreateSpriteOnly(root.transform, "ChairBackdrop", new Vector3(0f, -0.35f, 0f), sprites["ChairBackdrop"], -10);
+                }
+                else if (layout.PoseId == PoseId.StandingRestraint)
+                {
+                    CreateSpriteOnly(root.transform, "StandingFrameBackdrop", new Vector3(0f, 0.35f, 0f), sprites["StandingFrameBackdrop"], -10);
+                }
+
                 Transform waist = CreatePart(pelvis, "Waist", new Vector3(0f, 0.35f, 0f), 0f, sprites["Waist"], 10, BodyZone.Waist, new Vector2(1.25f, 1.15f), false);
                 Transform torso = CreatePart(waist, "Torso", new Vector3(0f, 1.15f, 0f), 0f, sprites["Torso"], 12, BodyZone.Torso, new Vector2(1.45f, 1.95f), false);
 
-                CreatePart(torso, "BreastLeft", new Vector3(-0.34f, 0.25f, 0f), 0f, sprites["BreastLeft"], 15, BodyZone.ChestLeft, new Vector2(0.72f, 0.72f), true);
-                CreatePart(torso, "BreastRight", new Vector3(0.34f, 0.25f, 0f), 0f, sprites["BreastRight"], 15, BodyZone.ChestRight, new Vector2(0.72f, 0.72f), true);
+                Transform breastL = CreatePart(torso, "BreastLeft", new Vector3(-0.34f, 0.25f, 0f), 0f, sprites["BreastLeft"], 15, BodyZone.ChestLeft, new Vector2(0.72f, 0.72f), true);
+                Transform breastR = CreatePart(torso, "BreastRight", new Vector3(0.34f, 0.25f, 0f), 0f, sprites["BreastRight"], 15, BodyZone.ChestRight, new Vector2(0.72f, 0.72f), true);
                 CreateChild(torso, "ChestAnchor", new Vector3(0f, 0.22f, 0f));
 
                 Transform neck = CreateZoneNode(torso, "Neck", new Vector3(0f, 1.10f, 0f), BodyZone.Neck, new Vector2(0.45f, 0.45f), false);
@@ -464,6 +522,55 @@ namespace BDSMGame.Editor
                 CreateArticulatedLeg(pelvis, isLeft: true, layout.IkFootL, sprites);
                 CreateArticulatedLeg(pelvis, isLeft: false, layout.IkFootR, sprites);
 
+                // All 8 garment overlays (disabled until equipped) using BDSMGame/Garment2D
+                CreateGarmentOverlay(waist, "LimbWearOverlay", new Vector3(0f, 0.15f, 0f), sprites["LimbWearOverlay"], 15, garmentMat);
+                CreateGarmentOverlay(waist, "SuitOverlay", new Vector3(0f, 0.58f, 0f), sprites["SuitOverlay"], 16, garmentMat);
+                CreateGarmentOverlay(torso, "OuterGearOverlay", new Vector3(0f, 0.05f, 0f), sprites["OuterGearOverlay"], 17, garmentMat);
+                CreateGarmentOverlay(torso, "RestraintsOverlay", new Vector3(0f, -0.10f, 0f), sprites["RestraintsOverlay"], 18, garmentMat);
+                CreateGarmentOverlay(neck, "CollarOverlay", Vector3.zero, sprites["CollarOverlay"], 19, garmentMat);
+                CreateGarmentOverlay(head, "MouthExternalOverlay", new Vector3(0f, -0.24f, 0f), sprites["MouthExternalOverlay"], 27, garmentMat);
+                CreateGarmentOverlay(head, "EyesOverlay", new Vector3(0f, 0.08f, 0f), sprites["EyesOverlay"], 28, garmentMat);
+                CreateGarmentOverlay(head, "MaskOverlay", new Vector3(0f, 0.02f, 0f), sprites["MaskOverlay"], 29, garmentMat);
+
+                // External breathing tubes & mucus strand / droplet burst VFX
+                CreateLineRendererChild(head, "ExternalNasalTube", 32, 0.04f, new Color(0.75f, 0.82f, 0.88f, 0.9f), null);
+                CreateLineRendererChild(head, "ExternalMouthTube", 32, 0.05f, new Color(0.78f, 0.84f, 0.90f, 0.9f), null);
+                CreateLineRendererChild(head, "MucusStrand", 33, 0.025f, new Color(0.94f, 0.97f, 1.0f, 0.85f), mucusMat);
+
+                Transform burstTr = CreateChild(head, "MucusDropletBurst", new Vector3(0f, -0.24f, 0f));
+                var ps = burstTr.gameObject.AddComponent<ParticleSystem>();
+                var main = ps.main;
+                main.playOnAwake = false;
+                main.startSize = 0.05f;
+                main.startSpeed = 0.8f;
+                main.startLifetime = 0.45f;
+                main.startColor = new Color(0.95f, 0.98f, 1f, 0.85f);
+
+                // Toy visuals: 3 rotors + insertion visual & depth mask
+                CreateToyVisual(breastL, "RotorVisual_BreastL", Vector3.zero, sprites["RotorVisual"], 15, deactivateGameObject: false);
+                CreateToyVisual(breastR, "RotorVisual_BreastR", Vector3.zero, sprites["RotorVisual"], 15, deactivateGameObject: false);
+                CreateToyVisual(crotch, "RotorVisual_Crotch", new Vector3(0f, -0.05f, 0f), sprites["RotorVisual"], 15, deactivateGameObject: false);
+                CreateToyVisual(crotch, "InsertionVisual", new Vector3(0f, -0.55f, 0f), sprites["InsertionVisual"], 17, deactivateGameObject: true);
+
+                Transform maskTr = CreateChild(crotch, "InsertionDepthMask", new Vector3(0f, -0.10f, 0f));
+                var depthMask = maskTr.gameObject.AddComponent<SpriteMask>();
+                depthMask.sprite = sprites["Crotch"];
+                depthMask.enabled = false;
+
+                // Assign BDSMGame/CharacterSkin2D material to all skin & lip renderers
+                if (skinMat != null)
+                {
+                    SpriteRenderer[] allRenderers = root.GetComponentsInChildren<SpriteRenderer>(true);
+                    for (int i = 0; i < allRenderers.Length; i++)
+                    {
+                        string n = allRenderers[i].name;
+                        if (n == "UpperLip" || n == "LowerLip" || !AdultVfxController.IsExcludedFromSkin(n))
+                        {
+                            allRenderers[i].sharedMaterial = skinMat;
+                        }
+                    }
+                }
+
                 Transform ikAnchors = CreateChild(root.transform, "IkAnchors", Vector3.zero);
                 CreateChild(ikAnchors, "IkAnchor_HandL", layout.IkHandL);
                 CreateChild(ikAnchors, "IkAnchor_HandR", layout.IkHandR);
@@ -479,6 +586,49 @@ namespace BDSMGame.Editor
             {
                 UnityEngine.Object.DestroyImmediate(root);
             }
+        }
+
+        private static void CreateGarmentOverlay(Transform parent, string name, Vector3 localPos, Sprite sprite, int sortingOrder, Material garmentMat)
+        {
+            Transform tr = CreateSpriteOnly(parent, name, localPos, sprite, sortingOrder);
+            var sr = tr.GetComponent<SpriteRenderer>();
+            if (garmentMat != null)
+            {
+                sr.sharedMaterial = garmentMat;
+            }
+            sr.enabled = false;
+        }
+
+        private static void CreateToyVisual(Transform parent, string name, Vector3 localPos, Sprite sprite, int sortingOrder, bool deactivateGameObject)
+        {
+            Transform tr = CreateSpriteOnly(parent, name, localPos, sprite, sortingOrder);
+            var sr = tr.GetComponent<SpriteRenderer>();
+            if (deactivateGameObject)
+            {
+                tr.gameObject.SetActive(false);
+            }
+            else
+            {
+                sr.enabled = false;
+            }
+        }
+
+        private static void CreateLineRendererChild(Transform parent, string name, int sortingOrder, float width, Color color, Material mat)
+        {
+            Transform tr = CreateChild(parent, name, Vector3.zero);
+            var lr = tr.gameObject.AddComponent<LineRenderer>();
+            lr.useWorldSpace = true;
+            lr.sortingOrder = sortingOrder;
+            lr.startWidth = width;
+            lr.endWidth = width * 0.8f;
+            lr.startColor = color;
+            lr.endColor = color;
+            lr.positionCount = 0;
+            if (mat != null)
+            {
+                lr.sharedMaterial = mat;
+            }
+            lr.enabled = false;
         }
 
         private static void CreateOrUpdateMainScene(PoseRigController.PoseEntry[] poseEntries)
@@ -535,7 +685,10 @@ namespace BDSMGame.Editor
                 facialRig.BindRig(poseInstance);
                 garment.BindRig(poseInstance.transform);
                 vfx.BindRig(poseInstance.transform);
+                toyTool.BindRig(poseInstance.transform);
             }
+
+            audio.PopulateSerializedClipsFromEditor();
 
             bootstrap.ConfigureSceneReferences(rig, boneDriver, garment, vfx, audio, toyTool, hud, profile, poseInstance, facialRig);
             poseRig.Configure(bootstrap, poseEntries, poseInstance);

@@ -13,6 +13,8 @@ namespace BDSMGame.Runtime.Equipment
         private static readonly int WetDarkenId = Shader.PropertyToID("_WetDarken");
         private static readonly int ClipProgressId = Shader.PropertyToID("_ClipProgress");
         private static readonly int ZipperOpenId = Shader.PropertyToID("_ZipperOpen");
+        private static readonly int ChestZipperOpenId = Shader.PropertyToID("_ChestZipperOpen");
+        private static readonly int CrotchZipperOpenId = Shader.PropertyToID("_CrotchZipperOpen");
         private static readonly int BulgeCenterId = Shader.PropertyToID("_BulgeCenter");
         private static readonly int BulgeAmpId = Shader.PropertyToID("_BulgeAmp");
         private static readonly int XRayAlphaId = Shader.PropertyToID("_XRayAlpha");
@@ -22,6 +24,11 @@ namespace BDSMGame.Runtime.Equipment
         [SerializeField] private SpriteRenderer suitRenderer;
         [SerializeField] private SpriteRenderer maskRenderer;
         [SerializeField] private SpriteRenderer outerGearRenderer;
+        [SerializeField] private SpriteRenderer collarRenderer;
+        [SerializeField] private SpriteRenderer eyesRenderer;
+        [SerializeField] private SpriteRenderer mouthExternalRenderer;
+        [SerializeField] private SpriteRenderer limbWearRenderer;
+        [SerializeField] private SpriteRenderer restraintsRenderer;
         [SerializeField] private Transform headBone;
         [SerializeField] private Transform nasalTubeAnchor;
         [SerializeField] private Transform mouthTubeAnchor;
@@ -63,6 +70,13 @@ namespace BDSMGame.Runtime.Equipment
             suitRenderer = null;
             maskRenderer = null;
             outerGearRenderer = null;
+            collarRenderer = null;
+            eyesRenderer = null;
+            mouthExternalRenderer = null;
+            limbWearRenderer = null;
+            restraintsRenderer = null;
+            externalNasalTubeRenderer = null;
+            externalMouthTubeRenderer = null;
             _hasPrevHeadPos = false;
 
             Transform[] all = poseRoot.GetComponentsInChildren<Transform>(true);
@@ -75,6 +89,13 @@ namespace BDSMGame.Runtime.Equipment
                 else if (n == "SuitOverlay") suitRenderer = all[i].GetComponent<SpriteRenderer>();
                 else if (n == "MaskOverlay") maskRenderer = all[i].GetComponent<SpriteRenderer>();
                 else if (n == "OuterGearOverlay") outerGearRenderer = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "CollarOverlay") collarRenderer = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "EyesOverlay") eyesRenderer = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "MouthExternalOverlay") mouthExternalRenderer = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "LimbWearOverlay") limbWearRenderer = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "RestraintsOverlay") restraintsRenderer = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "ExternalNasalTube") externalNasalTubeRenderer = all[i].GetComponent<LineRenderer>();
+                else if (n == "ExternalMouthTube") externalMouthTubeRenderer = all[i].GetComponent<LineRenderer>();
             }
         }
 
@@ -96,7 +117,12 @@ namespace BDSMGame.Runtime.Equipment
 
             ApplySuitVisual(equip, residue);
             ApplyMaskVisual(equip, mask, residue);
-            ApplyOuterGearVisual(equip);
+            ApplySlotVisual(outerGearRenderer, equip, EquipSlot.OuterGear);
+            ApplySlotVisual(collarRenderer, equip, EquipSlot.Collar);
+            ApplySlotVisual(eyesRenderer, equip, EquipSlot.Eyes);
+            ApplySlotVisual(mouthExternalRenderer, equip, EquipSlot.MouthExternal);
+            ApplySlotVisual(limbWearRenderer, equip, EquipSlot.LimbWear);
+            ApplySlotVisual(restraintsRenderer, equip, EquipSlot.Restraints);
             UpdateExternalTubes(dt, equip, mask);
         }
 
@@ -124,13 +150,13 @@ namespace BDSMGame.Runtime.Equipment
                     residue.GetTotalResidue(ResidueTarget.Suit, ResidueKind.LoveJuice, suitId));
             }
 
-            float zipperOpen = Mathf.Max(equip.ChestZipperOpen, equip.CrotchZipperOpen);
             ApplyGarmentBlock(
                 suitRenderer,
                 slot.ColorSettings,
                 equip.ActiveSuitMaterial,
                 slot.Progress,
-                zipperOpen,
+                equip.ChestZipperOpen,
+                equip.CrotchZipperOpen,
                 _bulgeCenter,
                 _bulgeAmp,
                 1f,
@@ -174,6 +200,7 @@ namespace BDSMGame.Runtime.Equipment
                 slot.Item.DefaultMaterial,
                 slot.Progress,
                 0f,
+                0f,
                 new Vector2(0.5f, 0.5f),
                 0f,
                 xrayAlpha,
@@ -181,26 +208,27 @@ namespace BDSMGame.Runtime.Equipment
                 stretch);
         }
 
-        private void ApplyOuterGearVisual(EquipmentStateManager equip)
+        private void ApplySlotVisual(SpriteRenderer target, EquipmentStateManager equip, EquipSlot equipSlot)
         {
-            if (outerGearRenderer == null)
+            if (target == null)
             {
                 return;
             }
 
-            var slot = equip.GetSlot(EquipSlot.OuterGear);
+            var slot = equip.GetSlot(equipSlot);
             bool visible = slot.IsEquipped;
-            outerGearRenderer.enabled = visible;
+            target.enabled = visible;
             if (!visible)
             {
                 return;
             }
 
             ApplyGarmentBlock(
-                outerGearRenderer,
+                target,
                 slot.ColorSettings,
                 slot.Item.DefaultMaterial,
                 slot.Progress,
+                0f,
                 0f,
                 new Vector2(0.5f, 0.5f),
                 0f,
@@ -214,7 +242,8 @@ namespace BDSMGame.Runtime.Equipment
             in SlotColorSettings colors,
             SuitMaterialType materialType,
             float clipProgress,
-            float zipperOpen,
+            float chestZipperOpen,
+            float crotchZipperOpen,
             Vector2 bulgeCenter,
             float bulgeAmp,
             float xrayAlpha,
@@ -230,7 +259,9 @@ namespace BDSMGame.Runtime.Equipment
             _mpb.SetFloat(SheerAlphaId, Mathf.Clamp01(colors.Alpha * defaultSheer));
             _mpb.SetFloat(WetDarkenId, wetDarken);
             _mpb.SetFloat(ClipProgressId, Mathf.Clamp01(clipProgress));
-            _mpb.SetFloat(ZipperOpenId, Mathf.Clamp01(zipperOpen));
+            _mpb.SetFloat(ZipperOpenId, 0f);
+            _mpb.SetFloat(ChestZipperOpenId, Mathf.Clamp01(chestZipperOpen));
+            _mpb.SetFloat(CrotchZipperOpenId, Mathf.Clamp01(crotchZipperOpen));
             _mpb.SetVector(BulgeCenterId, new Vector4(bulgeCenter.x, bulgeCenter.y, 0f, 0f));
             _mpb.SetFloat(BulgeAmpId, Mathf.Clamp01(bulgeAmp));
             _mpb.SetFloat(XRayAlphaId, Mathf.Clamp01(xrayAlpha));

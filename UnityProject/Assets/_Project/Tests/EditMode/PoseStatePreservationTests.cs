@@ -343,7 +343,8 @@ namespace BDSMGame.Tests.EditMode
                 Assert.That(zones.Length, Is.EqualTo(totalZoneCount), $"Expected all {totalZoneCount} BodyZoneHitbox zones on {prefabPath}");
 
                 var renderers = prefab.GetComponentsInChildren<SpriteRenderer>(true);
-                Assert.That(renderers.Length, Is.EqualTo(64), $"Expected 64 SpriteRenderers on {prefabPath}");
+                int expectedRenderers = id == PoseId.FreeStanding ? 76 : 77;
+                Assert.That(renderers.Length, Is.EqualTo(expectedRenderers), $"Expected {expectedRenderers} SpriteRenderers on {prefabPath}");
                 Assert.That(renderers.All(r => r.sprite != null), Is.True, $"All SpriteRenderers must have sprites on {prefabPath}");
 
                 var transformNames = prefab.GetComponentsInChildren<Transform>(true).Select(t => t.name).ToHashSet();
@@ -397,11 +398,17 @@ namespace BDSMGame.Tests.EditMode
             var outerOverlayA = new GameObject("OuterGearOverlay");
             outerOverlayA.transform.SetParent(rigA.transform, false);
             var outerSrA = outerOverlayA.AddComponent<SpriteRenderer>();
+            var collarOverlayA = new GameObject("CollarOverlay");
+            collarOverlayA.transform.SetParent(rigA.transform, false);
+            var collarSrA = collarOverlayA.AddComponent<SpriteRenderer>();
+            var backdropA = new GameObject("XFrameBackdrop");
+            backdropA.transform.SetParent(rigA.transform, false);
+            var backdropSrA = backdropA.AddComponent<SpriteRenderer>();
 
             garment.BindRig(rigA.transform);
             vfx.BindRig(rigA.transform);
 
-            // Overlay renderers must not receive skin MaterialPropertyBlock properties from AdultVfxController
+            // Overlay & backdrop renderers must not receive skin MaterialPropertyBlock properties from AdultVfxController
             var phys = new PhysiologySnapshot(
                 arousal: 90f, edgeTension: 50f, edgeCount: 1, breathingIntensity: 60f,
                 airflowCapacity: 0.5f, asphyxiation: 60f, effectiveSensitivity: 1f,
@@ -419,6 +426,10 @@ namespace BDSMGame.Tests.EditMode
             maskSrA.GetPropertyBlock(mpb);
             Assert.That(mpb.GetFloat("_BlushAmount"), Is.EqualTo(0f));
             outerSrA.GetPropertyBlock(mpb);
+            Assert.That(mpb.GetFloat("_BlushAmount"), Is.EqualTo(0f));
+            collarSrA.GetPropertyBlock(mpb);
+            Assert.That(mpb.GetFloat("_BlushAmount"), Is.EqualTo(0f));
+            backdropSrA.GetPropertyBlock(mpb);
             Assert.That(mpb.GetFloat("_BlushAmount"), Is.EqualTo(0f));
 
             // Rebinding to an empty RigB must clear stale refs from RigA (no stale writes to destroyed/previous RigA)

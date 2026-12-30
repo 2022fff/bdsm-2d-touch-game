@@ -10,6 +10,8 @@ Shader "BDSMGame/Garment2D"
         _WetDarken ("Wet Darken", Range(0, 1)) = 0.2
         _ClipProgress ("Clip Progress", Range(0, 1)) = 0
         _ZipperOpen ("Zipper Open", Range(0, 1)) = 0
+        _ChestZipperOpen ("Chest Zipper Open", Range(0, 1)) = 0
+        _CrotchZipperOpen ("Crotch Zipper Open", Range(0, 1)) = 0
         _BulgeCenter ("Bulge Center", Vector) = (0.5, 0.5, 0, 0)
         _BulgeAmp ("Bulge Amp", Range(0, 1)) = 0
         _XRayAlpha ("X-Ray Alpha", Range(0, 1)) = 1
@@ -66,6 +68,8 @@ Shader "BDSMGame/Garment2D"
                 half _WetDarken;
                 half _ClipProgress;
                 half _ZipperOpen;
+                half _ChestZipperOpen;
+                half _CrotchZipperOpen;
                 float4 _BulgeCenter;
                 half _BulgeAmp;
                 half _XRayAlpha;
@@ -102,14 +106,30 @@ Shader "BDSMGame/Garment2D"
                     discard;
                 }
 
-                // Central V-split zipper opening
-                if (_ZipperOpen > 0.001h)
+                // Upper chest V-split zipper opening (y > 0.55)
+                half chestZip = max(_ChestZipperOpen, _ZipperOpen);
+                if (chestZip > 0.001h)
                 {
-                    float splitStart = 1.0 - _ZipperOpen;
-                    if (uv.y > splitStart)
+                    float chestStart = lerp(1.0, 0.55, (float)chestZip);
+                    if (uv.y > chestStart)
                     {
-                        float t = saturate((uv.y - splitStart) / max(0.001, (float)_ZipperOpen));
-                        float halfWidth = t * 0.24 * _ZipperOpen;
+                        float t = saturate((uv.y - chestStart) / max(0.001, 1.0 - chestStart));
+                        float halfWidth = t * 0.24 * (float)chestZip;
+                        if (abs(uv.x - 0.5) < halfWidth)
+                        {
+                            discard;
+                        }
+                    }
+                }
+
+                // Lower crotch slit zipper opening (y < 0.35)
+                if (_CrotchZipperOpen > 0.001h)
+                {
+                    float crotchEnd = lerp(0.0, 0.35, (float)_CrotchZipperOpen);
+                    if (uv.y < crotchEnd)
+                    {
+                        float t = saturate((crotchEnd - uv.y) / max(0.001, crotchEnd));
+                        float halfWidth = t * 0.22 * (float)_CrotchZipperOpen;
                         if (abs(uv.x - 0.5) < halfWidth)
                         {
                             discard;

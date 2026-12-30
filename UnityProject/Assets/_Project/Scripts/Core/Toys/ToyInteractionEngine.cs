@@ -16,9 +16,12 @@ namespace BDSMGame.Core.Toys
         private float _handheldIntensity = 0.7f;
         private float _pistonPhase;
         private float _lastInsertionDepth;
+        private float _timeSinceLastTouch = 999f;
+        private bool _wasTouching;
 
         public event Action<BodyZone, float> OnImpactTriggered;
         public event Action<BodyZone> OnInsertionRetracted;
+        public event Action<BodyZone> OnBlindStartle;
 
         public ToyItemData ActiveToy { get; private set; }
 
@@ -45,6 +48,25 @@ namespace BDSMGame.Core.Toys
         }
 
         public void SelectActiveToy(ToyItemData toy) => ActiveToy = toy;
+
+        public bool IsZoneGarmentCovered(BodyZone zone) => _equipment.GetZoneExposure(zone) != ExposureLevel.Bare;
+
+        public static float GetZoneSensitivity(BodyZone zone)
+        {
+            switch (zone)
+            {
+                case BodyZone.Crotch: return 1.6f;
+                case BodyZone.ChestLeft:
+                case BodyZone.ChestRight: return 1.35f;
+                case BodyZone.Mouth:
+                case BodyZone.Neck: return 1.1f;
+                case BodyZone.Torso:
+                case BodyZone.Waist: return 0.8f;
+                case BodyZone.Face:
+                case BodyZone.Eyes: return 0.7f;
+                default: return 0.45f;
+            }
+        }
 
         public float ComputeFrameStimulation(
             float dt,
@@ -74,22 +96,40 @@ namespace BDSMGame.Core.Toys
                 }
             }
 
+            bool touchingNow = pointerDown && hoveredZone.HasValue;
+            if (touchingNow)
+            {
+                if (!_wasTouching && _timeSinceLastTouch >= 1.5f && _mask.ComputeVisionState() == VisionState.Blind)
+                {
+                    OnBlindStartle?.Invoke(hoveredZone.Value);
+                }
+                _wasTouching = true;
+                _timeSinceLastTouch = 0f;
+            }
+            else
+            {
+                _wasTouching = false;
+                _timeSinceLastTouch += safeDt;
+            }
+
             float totalStim = 0f;
 
             if (ActiveToy != null && pointerDown && hoveredZone.HasValue)
             {
                 float exposureMult = GetExposureMultiplier(_equipment.GetZoneExposure(hoveredZone.Value));
+                float zoneSens = GetZoneSensitivity(hoveredZone.Value);
                 if (ActiveToy.Category == ToyCategory.BareHand)
                 {
                     float speedScale = Mathf.Clamp(0.35f + cursorVelocity.magnitude * 0.25f, 0.35f, 2f);
-                    totalStim += ActiveToy.BaseStimulationRate * speedScale * exposureMult;
+                    totalStim += ActiveToy.BaseStimulationRate * speedScale * exposureMult * zoneSens;
                 }
                 else if (ActiveToy.Category == ToyCategory.HandheldVibe)
                 {
                     totalStim += ActiveToy.BaseStimulationRate
                         * _handheldIntensity
                         * EvaluatePattern(HandheldPattern, time)
-                        * exposureMult;
+                        * exposureMult
+                        * zoneSens;
                 }
             }
 
@@ -101,8 +141,12 @@ namespace BDSMGame.Core.Toys
                     continue;
                 }
 
-                rotor.IsUnderSuit = _equipment.GetZoneExposure(PointToZone(rotor.Point)) != ExposureLevel.Bare;
-                totalStim += rotor.Toy.BaseStimulationRate * rotor.Intensity * EvaluatePattern(rotor.Pattern, time);
+                BodyZone rotorZone = PointToZone(rotor.Point);
+                rotor.IsUnderSuit = _equipment.GetZoneExposure(rotorZone) != ExposureLevel.Bare;
+                totalStim += rotor.Toy.BaseStimulationRate
+                    * rotor.Intensity
+                    * EvaluatePattern(rotor.Pattern, time)
+                    * GetZoneSensitivity(rotorZone);
             }
 
             if (ActiveInsertion.IsActive)
@@ -303,7 +347,7 @@ namespace BDSMGame.Core.Toys
             }
 
             float exposureMult = GetExposureMultiplier(_equipment.GetZoneExposure(zone));
-            float stim = Mathf.Max(0f, impactToy.BaseStimulationRate) * exposureMult;
+            float stim = Mathf.Max(0f, impactToy.BaseStimulationRate) * exposureMult * GetZoneSensitivity(zone);
             float markIntensity = Mathf.Clamp01(impactToy.WhipMarkIntensity * exposureMult);
 
             OnImpactTriggered?.Invoke(zone, markIntensity);
