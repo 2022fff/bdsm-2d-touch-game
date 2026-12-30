@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using BDSMGame.Core.Equipment;
 using BDSMGame.Core.Physiology;
 using UnityEngine;
@@ -27,6 +29,16 @@ namespace BDSMGame.Core.Audio
         RecoveryGasp
     }
 
+    public enum BreathAudioState
+    {
+        Calm,
+        Aroused,
+        Edge,
+        Gasping,
+        Struggling,
+        RecoveryGasp
+    }
+
     public readonly struct MaskDspParameters
     {
         public float LowPassCutoffHz { get; }
@@ -53,6 +65,7 @@ namespace BDSMGame.Core.Audio
         public SuitMaterialType ActiveRubMaterial { get; }
         public float RubPitch { get; }
         public float RubVolume { get; }
+        public BreathAudioState ActiveBreathState { get; }
 
         public AudioRoutingState(
             MouthVoiceBankType activeVoiceBank,
@@ -63,6 +76,29 @@ namespace BDSMGame.Core.Audio
             SuitMaterialType activeRubMaterial,
             float rubPitch,
             float rubVolume)
+            : this(
+                activeVoiceBank,
+                activeDspPreset,
+                dspParameters,
+                breathingAudioActive,
+                breathingRateMultiplier,
+                activeRubMaterial,
+                rubPitch,
+                rubVolume,
+                BreathAudioState.Calm)
+        {
+        }
+
+        public AudioRoutingState(
+            MouthVoiceBankType activeVoiceBank,
+            MaskDspPreset activeDspPreset,
+            MaskDspParameters dspParameters,
+            bool breathingAudioActive,
+            float breathingRateMultiplier,
+            SuitMaterialType activeRubMaterial,
+            float rubPitch,
+            float rubVolume,
+            BreathAudioState activeBreathState)
         {
             ActiveVoiceBank = activeVoiceBank;
             ActiveDspPreset = activeDspPreset;
@@ -72,6 +108,52 @@ namespace BDSMGame.Core.Audio
             ActiveRubMaterial = activeRubMaterial;
             RubPitch = rubPitch;
             RubVolume = rubVolume;
+            ActiveBreathState = activeBreathState;
+        }
+    }
+
+    public sealed class ClipVariationSelector
+    {
+        private readonly Dictionary<string, int> _lastIndices = new Dictionary<string, int>();
+
+        public int SelectNextIndex(int count, int lastIndex, Func<int, int> nextInt)
+        {
+            if (count <= 0)
+            {
+                return -1;
+            }
+
+            if (count == 1)
+            {
+                return 0;
+            }
+
+            Func<int, int> rng = nextInt ?? (max => UnityEngine.Random.Range(0, max));
+            if (lastIndex < 0 || lastIndex >= count)
+            {
+                return Mod(rng(count), count);
+            }
+
+            int offset = Mod(rng(count - 1), count - 1);
+            return offset >= lastIndex ? offset + 1 : offset;
+        }
+
+        public int SelectNextIndex(string bucketKey, int count, Func<int, int> nextInt = null)
+        {
+            string key = bucketKey ?? string.Empty;
+            int lastIndex = _lastIndices.TryGetValue(key, out int prev) ? prev : -1;
+            int chosen = SelectNextIndex(count, lastIndex, nextInt);
+            if (chosen >= 0)
+            {
+                _lastIndices[key] = chosen;
+            }
+            return chosen;
+        }
+
+        private static int Mod(int value, int modulus)
+        {
+            int r = value % modulus;
+            return r < 0 ? r + modulus : r;
         }
     }
 
@@ -101,11 +183,42 @@ namespace BDSMGame.Core.Audio
             }
         }
 
+        public static BreathAudioState ResolveBreathAudioState(in PhysiologySnapshot phys, bool isRecovering = false)
+        {
+            if (isRecovering)
+            {
+                return BreathAudioState.RecoveryGasp;
+            }
+
+            if (phys.ConsciousnessState == ConsciousnessState.Struggling)
+            {
+                return BreathAudioState.Struggling;
+            }
+
+            if (phys.ConsciousnessState == ConsciousnessState.Gasping)
+            {
+                return BreathAudioState.Gasping;
+            }
+
+            if (phys.ArousalState == ArousalState.EdgeZone || phys.ArousalState == ArousalState.Climax)
+            {
+                return BreathAudioState.Edge;
+            }
+
+            if (phys.BreathingIntensity >= 35f || phys.Arousal >= 30f)
+            {
+                return BreathAudioState.Aroused;
+            }
+
+            return BreathAudioState.Calm;
+        }
+
         public AudioRoutingState Resolve(
             in PhysiologySnapshot phys,
             MaskSystemController mask,
             EquipmentStateManager equip,
-            float cursorRubSpeed)
+            float cursorRubSpeed,
+            bool isRecovering = false)
         {
             MouthVoiceBankType voiceBank = mask != null
                 ? mask.ComputeMouthVoiceBank()
@@ -116,6 +229,7 @@ namespace BDSMGame.Core.Audio
 
             bool breathingActive = phys.ConsciousnessState != ConsciousnessState.Unconscious;
             float breathRate = Mathf.Lerp(0.85f, 1.85f, Mathf.Clamp01(phys.BreathingIntensity / 100f));
+            BreathAudioState breathState = ResolveBreathAudioState(in phys, isRecovering);
 
             SuitMaterialType rubMaterial = equip != null ? equip.ActiveSuitMaterial : SuitMaterialType.Latex;
             float struggleMotion = phys.ConsciousnessState == ConsciousnessState.Struggling ? 0.6f : 0f;
@@ -130,7 +244,8 @@ namespace BDSMGame.Core.Audio
                 breathRate,
                 rubMaterial,
                 rubPitch,
-                rubVolume);
+                rubVolume,
+                breathState);
         }
 
         public bool TrySelectVoiceEvent(VoiceEventKind candidate, VoiceEventKind currentPlaying, bool isUnconscious)

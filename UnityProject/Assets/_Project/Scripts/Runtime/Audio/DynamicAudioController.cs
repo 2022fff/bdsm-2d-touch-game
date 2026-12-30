@@ -19,34 +19,53 @@ namespace BDSMGame.Runtime.Audio
     }
 
     [Serializable]
+    public struct BreathStateBank
+    {
+        public BreathAudioState State;
+        public AudioClip[] Clips;
+    }
+
+    [Serializable]
     public sealed class MouthVoiceBank
     {
         public VoiceEventClipEntry[] Entries;
 
-        public AudioClip PickRandomClip(VoiceEventKind kind)
+        [NonSerialized] private ClipVariationSelector _fallbackSelector;
+
+        public AudioClip[] GetClips(VoiceEventKind kind)
         {
             if (Entries == null)
             {
-                return null;
+                return Array.Empty<AudioClip>();
             }
 
             for (int i = 0; i < Entries.Length; i++)
             {
-                if (Entries[i].Kind != kind)
+                if (Entries[i].Kind == kind)
                 {
-                    continue;
+                    return Entries[i].Clips ?? Array.Empty<AudioClip>();
                 }
-
-                var clips = Entries[i].Clips;
-                if (clips == null || clips.Length == 0)
-                {
-                    return null;
-                }
-
-                return clips[UnityEngine.Random.Range(0, clips.Length)];
             }
 
-            return null;
+            return Array.Empty<AudioClip>();
+        }
+
+        public AudioClip PickNextClip(VoiceEventKind kind, ClipVariationSelector selector, string bucketKey)
+        {
+            AudioClip[] clips = GetClips(kind);
+            if (clips.Length == 0)
+            {
+                return null;
+            }
+
+            int idx = selector.SelectNextIndex(bucketKey, clips.Length);
+            return idx >= 0 ? clips[idx] : null;
+        }
+
+        public AudioClip PickRandomClip(VoiceEventKind kind)
+        {
+            _fallbackSelector ??= new ClipVariationSelector();
+            return PickNextClip(kind, _fallbackSelector, kind.ToString());
         }
     }
 
@@ -80,6 +99,9 @@ namespace BDSMGame.Runtime.Audio
         [SerializeField] private MouthVoiceBank gaggedVoiceBank = new MouthVoiceBank();
         [SerializeField] private MouthVoiceBank oralFilledVoiceBank = new MouthVoiceBank();
 
+        [Header("Breath State Banks")]
+        [SerializeField] private BreathStateBank[] breathStateBanks;
+
         [Header("Loop & SFX Clips")]
         [SerializeField] private AudioClip breathLoopClip;
         [SerializeField] private AudioClip latexRubClip;
@@ -88,12 +110,18 @@ namespace BDSMGame.Runtime.Audio
         [SerializeField] private NamedSfxClip[] namedSfxClips;
 
         private readonly AudioRoutingLogic _logic = new AudioRoutingLogic();
+        private readonly ClipVariationSelector _variationSelector = new ClipVariationSelector();
         private readonly Dictionary<string, AudioClip> _sfxLookup = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
 
         private bool _initialized;
         private bool _breathLoopActive;
         private bool _rubLoopActive;
         private bool _vibeLoopActive;
+        private BreathAudioState _activeBreathState;
+        private bool _hasLastBreathPhase;
+        private float _lastBreathPhaseRad;
+        private bool _wasUnconscious;
+        private bool _isRecovering;
         private VoiceEventKind _currentVoiceEvent = VoiceEventKind.None;
 
         public AudioRoutingState CurrentRoutingState { get; private set; } =
@@ -123,7 +151,7 @@ namespace BDSMGame.Runtime.Audio
         {
             EnsureInitialized();
 
-            AudioRoutingState state = _logic.Resolve(in phys, mask, equip, cursorRubSpeed: 0f);
+            AudioRoutingState state = _logic.Resolve(in phys, mask, equip, cursorRubSpeed: 0f, isRecovering: _isRecovering || _currentVoiceEvent == VoiceEventKind.RecoveryGasp);
             CurrentRoutingState = state;
             ApplyDsp(state.DspParameters);
             voiceSource.volume = state.DspParameters.VolumeAttenuation;
@@ -139,7 +167,18 @@ namespace BDSMGame.Runtime.Audio
         {
             EnsureInitialized();
 
-            AudioRoutingState state = _logic.Resolve(in phys, mask, equip, cursorRubSpeed);
+            if (phys.ConsciousnessState == ConsciousnessState.Unconscious)
+            {
+                _wasUnconscious = true;
+                _isRecovering = false;
+            }
+            else if (_wasUnconscious)
+            {
+                _wasUnconscious = false;
+                _isRecovering = true;
+            }
+
+            AudioRoutingState state = _logic.Resolve(in phys, mask, equip, cursorRubSpeed, isRecovering: _isRecovering || _currentVoiceEvent == VoiceEventKind.RecoveryGasp);
             CurrentRoutingState = state;
 
             ApplyDsp(state.DspParameters);
@@ -163,6 +202,44 @@ namespace BDSMGame.Runtime.Audio
             }
         }
 
+        public AudioClip[] GetBreathClips(BreathAudioState state)
+        {
+            EnsureInitialized();
+
+            if (breathStateBanks != null)
+            {
+                for (int i = 0; i < breathStateBanks.Length; i++)
+                {
+                    if (breathStateBanks[i].State == state)
+                    {
+                        return breathStateBanks[i].Clips ?? Array.Empty<AudioClip>();
+                    }
+                }
+            }
+
+            return Array.Empty<AudioClip>();
+        }
+
+        public AudioClip PickNextBreathClip(BreathAudioState state)
+        {
+            EnsureInitialized();
+
+            AudioClip[] clips = GetBreathClips(state);
+            if (clips.Length == 0)
+            {
+                return breathLoopClip;
+            }
+
+            int idx = _variationSelector.SelectNextIndex("breath:" + state, clips.Length);
+            return idx >= 0 ? clips[idx] : breathLoopClip;
+        }
+
+        public AudioClip PickNextVoiceClip(MouthVoiceBankType bank, VoiceEventKind kind)
+        {
+            EnsureInitialized();
+            return GetBank(bank).PickNextClip(kind, _variationSelector, $"voice:{bank}:{kind}");
+        }
+
         public bool PlayVoiceEvent(VoiceEventKind kind, bool isUnconscious)
         {
             EnsureInitialized();
@@ -178,8 +255,7 @@ namespace BDSMGame.Runtime.Audio
             }
 
             _currentVoiceEvent = kind;
-            MouthVoiceBank bank = GetBank(CurrentRoutingState.ActiveVoiceBank);
-            AudioClip clip = bank.PickRandomClip(kind);
+            AudioClip clip = PickNextVoiceClip(CurrentRoutingState.ActiveVoiceBank, kind);
             if (clip != null)
             {
                 voiceSource.clip = clip;
@@ -229,15 +305,28 @@ namespace BDSMGame.Runtime.Audio
             {
                 breathSource.pitch = state.BreathingRateMultiplier;
                 breathSource.volume = Mathf.Clamp01(0.25f + 0.65f * (phys.BreathingIntensity / 100f)) * state.DspParameters.VolumeAttenuation;
-                if (breathSource.clip == null && breathLoopClip != null)
-                {
-                    breathSource.clip = breathLoopClip;
-                }
 
-                if (!_breathLoopActive)
+                bool cycleWrapped = _hasLastBreathPhase && phys.BreathingPhaseRad < _lastBreathPhaseRad;
+                _lastBreathPhaseRad = phys.BreathingPhaseRad;
+                _hasLastBreathPhase = true;
+
+                bool stateChanged = !_breathLoopActive || state.ActiveBreathState != _activeBreathState;
+                bool clipFinished = Application.isPlaying && !breathSource.isPlaying;
+
+                if (stateChanged || cycleWrapped || clipFinished)
                 {
-                    if (breathSource.clip != null)
+                    BreathAudioState targetBreathState = state.ActiveBreathState;
+                    if (!stateChanged && _isRecovering && (cycleWrapped || clipFinished))
                     {
+                        _isRecovering = false;
+                        targetBreathState = AudioRoutingLogic.ResolveBreathAudioState(in phys, _currentVoiceEvent == VoiceEventKind.RecoveryGasp);
+                    }
+
+                    AudioClip nextClip = PickNextBreathClip(targetBreathState);
+                    _activeBreathState = targetBreathState;
+                    if (nextClip != null)
+                    {
+                        breathSource.clip = nextClip;
                         breathSource.Play();
                     }
                     _breathLoopActive = true;
@@ -251,6 +340,7 @@ namespace BDSMGame.Runtime.Audio
                     breathSource.Stop();
                 }
                 _breathLoopActive = false;
+                _hasLastBreathPhase = false;
             }
         }
 
@@ -338,7 +428,7 @@ namespace BDSMGame.Runtime.Audio
 
             _initialized = true;
             voiceSource = EnsureChannelSource(voiceSource, "VoiceChannel", loop: false);
-            breathSource = EnsureChannelSource(breathSource, "BreathChannel", loop: true);
+            breathSource = EnsureChannelSource(breathSource, "BreathChannel", loop: false);
             rubSource = EnsureChannelSource(rubSource, "RubChannel", loop: true);
             sfxSource = EnsureChannelSource(sfxSource, "SfxChannel", loop: false);
             vibeSource = EnsureChannelSource(vibeSource, "VibeChannel", loop: true);
@@ -399,21 +489,24 @@ namespace BDSMGame.Runtime.Audio
             if (zentaiRubClip == null) zentaiRubClip = LoadClip("zentai_rub");
             if (vibeLoopClip == null) vibeLoopClip = LoadClip("vibe_loop");
 
-            AudioClip moanClear = LoadClip("moan_clear");
-            AudioClip moanGagged = LoadClip("moan_gagged");
-            AudioClip moanOral = LoadClip("moan_oral");
-            AudioClip gagCough = LoadClip("gag_cough");
+            EnsureBreathStateBanksLoaded();
+
+            AudioClip[] moanClear = LoadClipVariations("moan_clear", 3, LoadClip("moan_clear"));
+            AudioClip[] moanGagged = LoadClipVariations("moan_gagged", 3, LoadClip("moan_gagged"));
+            AudioClip[] moanOral = LoadClipVariations("moan_oral", 3, LoadClip("moan_oral"));
+            AudioClip gagCoughSingle = LoadClip("gag_cough");
+            AudioClip[] gagCough = LoadClipVariations("gag_cough", 3, gagCoughSingle);
 
             PopulateBankDefaults(clearVoiceBank, moanClear, gagCough);
-            PopulateBankDefaults(gaggedVoiceBank, moanGagged != null ? moanGagged : moanClear, gagCough);
-            PopulateBankDefaults(oralFilledVoiceBank, moanOral != null ? moanOral : moanGagged, gagCough);
+            PopulateBankDefaults(gaggedVoiceBank, moanGagged.Length > 0 ? moanGagged : moanClear, gagCough);
+            PopulateBankDefaults(oralFilledVoiceBank, moanOral.Length > 0 ? moanOral : moanGagged, gagCough);
 
             _sfxLookup.Clear();
             RegisterFallbackSfx("zipper", LoadClip("zipper"));
             RegisterFallbackSfx("wet_pull", LoadClip("wet_pull"));
             RegisterFallbackSfx("whip_hit", LoadClip("whip_hit"));
             RegisterFallbackSfx("chain_creak", LoadClip("chain_creak"));
-            RegisterFallbackSfx("gag_cough", gagCough);
+            RegisterFallbackSfx("gag_cough", gagCoughSingle);
             RegisterFallbackSfx("valve", LoadClip("valve") ?? LoadClip("wet_pull"));
 
             if (namedSfxClips != null)
@@ -428,6 +521,67 @@ namespace BDSMGame.Runtime.Audio
             }
         }
 
+        private void EnsureBreathStateBanksLoaded()
+        {
+            var states = (BreathAudioState[])Enum.GetValues(typeof(BreathAudioState));
+            var map = new Dictionary<BreathAudioState, AudioClip[]>(states.Length);
+            if (breathStateBanks != null)
+            {
+                for (int i = 0; i < breathStateBanks.Length; i++)
+                {
+                    if (breathStateBanks[i].Clips != null && breathStateBanks[i].Clips.Length > 0)
+                    {
+                        map[breathStateBanks[i].State] = breathStateBanks[i].Clips;
+                    }
+                }
+            }
+
+            var populated = new BreathStateBank[states.Length];
+            for (int i = 0; i < states.Length; i++)
+            {
+                BreathAudioState state = states[i];
+                if (!map.TryGetValue(state, out AudioClip[] clips) || clips == null || clips.Length == 0)
+                {
+                    clips = LoadClipVariations(GetBreathClipPrefix(state), 3, breathLoopClip);
+                }
+                populated[i] = new BreathStateBank { State = state, Clips = clips };
+            }
+            breathStateBanks = populated;
+        }
+
+        private static string GetBreathClipPrefix(BreathAudioState state)
+        {
+            switch (state)
+            {
+                case BreathAudioState.Aroused: return "breath_aroused";
+                case BreathAudioState.Edge: return "breath_edge";
+                case BreathAudioState.Gasping: return "breath_gasping";
+                case BreathAudioState.Struggling: return "breath_struggling";
+                case BreathAudioState.RecoveryGasp: return "breath_recovery";
+                default: return "breath_calm";
+            }
+        }
+
+        private static AudioClip[] LoadClipVariations(string baseName, int expectedCount, AudioClip fallback)
+        {
+            var list = new List<AudioClip>(expectedCount);
+            for (int i = 0; i < expectedCount; i++)
+            {
+                AudioClip variant = LoadClip($"{baseName}_{i}");
+                if (variant != null)
+                {
+                    list.Add(variant);
+                }
+            }
+
+            if (list.Count == 0 && fallback != null)
+            {
+                list.Add(fallback);
+            }
+
+            return list.ToArray();
+        }
+
         private void RegisterFallbackSfx(string name, AudioClip clip)
         {
             if (clip != null && !_sfxLookup.ContainsKey(name))
@@ -436,15 +590,15 @@ namespace BDSMGame.Runtime.Audio
             }
         }
 
-        private static void PopulateBankDefaults(MouthVoiceBank bank, AudioClip primaryClip, AudioClip gagClip)
+        private static void PopulateBankDefaults(MouthVoiceBank bank, AudioClip[] primaryClips, AudioClip[] gagClips)
         {
             if (bank.Entries != null && bank.Entries.Length > 0)
             {
                 return;
             }
 
-            AudioClip[] primary = primaryClip != null ? new[] { primaryClip } : Array.Empty<AudioClip>();
-            AudioClip[] gag = gagClip != null ? new[] { gagClip } : primary;
+            AudioClip[] primary = primaryClips ?? Array.Empty<AudioClip>();
+            AudioClip[] gag = gagClips != null && gagClips.Length > 0 ? gagClips : primary;
 
             bank.Entries = new[]
             {

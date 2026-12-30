@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using BDSMGame.Core.Audio;
 using BDSMGame.Core.Equipment;
@@ -34,10 +35,12 @@ namespace BDSMGame.Tests.EditMode
         private static PhysiologySnapshot MakeSnapshot(
             ConsciousnessState consciousness = ConsciousnessState.Normal,
             ArousalState arousalState = ArousalState.Calm,
-            float breathingIntensity = 30f)
+            float breathingIntensity = 30f,
+            float arousal = 20f,
+            float breathingPhaseRad = 0f)
         {
             return new PhysiologySnapshot(
-                arousal: 20f,
+                arousal: arousal,
                 edgeTension: 0f,
                 edgeCount: 0,
                 breathingIntensity: breathingIntensity,
@@ -49,7 +52,7 @@ namespace BDSMGame.Tests.EditMode
                 arousalState: arousalState,
                 consciousnessState: consciousness,
                 isBegging: false,
-                breathingPhaseRad: 0f,
+                breathingPhaseRad: breathingPhaseRad,
                 gagTriggeredThisStep: false);
         }
 
@@ -275,6 +278,151 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(controller.CurrentRoutingState.ActiveVoiceBank, Is.EqualTo(MouthVoiceBankType.Clear));
             Assert.That(controller.CurrentRoutingState.ActiveDspPreset, Is.EqualTo(MaskDspPreset.None));
             Assert.That(controller.VoiceLowPassFilter.cutoffFrequency, Is.EqualTo(22000f).Within(1f));
+        }
+
+        [Test]
+        public void ResolveBreathAudioState_MapsCalmArousedEdgeGaspingStrugglingAndRecovery()
+        {
+            var calm = MakeSnapshot(ConsciousnessState.Normal, ArousalState.Calm, breathingIntensity: 20f, arousal: 15f);
+            var arousedByBreath = MakeSnapshot(ConsciousnessState.Normal, ArousalState.Stimulated, breathingIntensity: 35f, arousal: 10f);
+            var arousedByArousal = MakeSnapshot(ConsciousnessState.Normal, ArousalState.Stimulated, breathingIntensity: 20f, arousal: 30f);
+            var edge = MakeSnapshot(ConsciousnessState.Normal, ArousalState.EdgeZone, breathingIntensity: 70f, arousal: 85f);
+            var climax = MakeSnapshot(ConsciousnessState.Normal, ArousalState.Climax, breathingIntensity: 90f, arousal: 100f);
+            var gasping = MakeSnapshot(ConsciousnessState.Gasping, ArousalState.EdgeZone, breathingIntensity: 80f, arousal: 85f);
+            var struggling = MakeSnapshot(ConsciousnessState.Struggling, ArousalState.Climax, breathingIntensity: 95f, arousal: 100f);
+
+            Assert.That(AudioRoutingLogic.ResolveBreathAudioState(in calm), Is.EqualTo(BreathAudioState.Calm));
+            Assert.That(AudioRoutingLogic.ResolveBreathAudioState(in arousedByBreath), Is.EqualTo(BreathAudioState.Aroused));
+            Assert.That(AudioRoutingLogic.ResolveBreathAudioState(in arousedByArousal), Is.EqualTo(BreathAudioState.Aroused));
+            Assert.That(AudioRoutingLogic.ResolveBreathAudioState(in edge), Is.EqualTo(BreathAudioState.Edge));
+            Assert.That(AudioRoutingLogic.ResolveBreathAudioState(in climax), Is.EqualTo(BreathAudioState.Edge));
+            Assert.That(AudioRoutingLogic.ResolveBreathAudioState(in gasping), Is.EqualTo(BreathAudioState.Gasping));
+            Assert.That(AudioRoutingLogic.ResolveBreathAudioState(in struggling), Is.EqualTo(BreathAudioState.Struggling));
+            Assert.That(AudioRoutingLogic.ResolveBreathAudioState(in struggling, isRecovering: true), Is.EqualTo(BreathAudioState.RecoveryGasp));
+
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var logic = new AudioRoutingLogic();
+            Assert.That(logic.Resolve(in gasping, masks, equip, 0f).ActiveBreathState, Is.EqualTo(BreathAudioState.Gasping));
+        }
+
+        [Test]
+        public void ClipVariationSelector_NeverRepeatsConsecutiveIndex_WhenMultipleClipsExist()
+        {
+            var selector = new ClipVariationSelector();
+            var rng = new System.Random(42);
+
+            Assert.That(selector.SelectNextIndex(0, -1, rng.Next), Is.EqualTo(-1));
+            Assert.That(selector.SelectNextIndex(1, 0, rng.Next), Is.EqualTo(0));
+
+            int prevIdx = -1;
+            var seen = new HashSet<int>();
+            for (int i = 0; i < 30; i++)
+            {
+                int idx = selector.SelectNextIndex(3, prevIdx, rng.Next);
+                Assert.That(idx, Is.InRange(0, 2));
+                if (prevIdx >= 0)
+                {
+                    Assert.That(idx, Is.Not.EqualTo(prevIdx));
+                }
+                seen.Add(idx);
+                prevIdx = idx;
+            }
+            Assert.That(seen.Count, Is.EqualTo(3));
+
+            int bucketPrev = -1;
+            var bucketSeen = new HashSet<int>();
+            for (int i = 0; i < 30; i++)
+            {
+                int idx = selector.SelectNextIndex("breath_calm", 3, rng.Next);
+                Assert.That(idx, Is.InRange(0, 2));
+                if (bucketPrev >= 0)
+                {
+                    Assert.That(idx, Is.Not.EqualTo(bucketPrev));
+                }
+                bucketSeen.Add(idx);
+                bucketPrev = idx;
+            }
+            Assert.That(bucketSeen.Count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void DynamicAudioController_LoadsMultipleBreathClipsPerState_AndCyclesWithoutConsecutiveRepeats()
+        {
+            var go = Track(new GameObject("AudioVariationBankTest"));
+            var controller = go.AddComponent<DynamicAudioController>();
+
+            foreach (BreathAudioState state in Enum.GetValues(typeof(BreathAudioState)))
+            {
+                AudioClip[] clips = controller.GetBreathClips(state);
+                Assert.That(clips, Is.Not.Null, $"Breath clips missing for {state}");
+                Assert.That(clips.Length, Is.GreaterThanOrEqualTo(3), $"Expected >=3 clips for {state}");
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    Assert.That(clips[i], Is.Not.Null, $"Null breath clip at {state}[{i}]");
+                }
+
+                AudioClip prevClip = null;
+                var distinct = new HashSet<AudioClip>();
+                for (int i = 0; i < 12; i++)
+                {
+                    AudioClip picked = controller.PickNextBreathClip(state);
+                    Assert.That(picked, Is.Not.Null);
+                    if (prevClip != null)
+                    {
+                        Assert.That(picked, Is.Not.SameAs(prevClip), $"Consecutive repeat in {state}");
+                    }
+                    distinct.Add(picked);
+                    prevClip = picked;
+                }
+                Assert.That(distinct.Count, Is.GreaterThanOrEqualTo(3), $"Expected all 3 variations used for {state}");
+            }
+
+            foreach (MouthVoiceBankType bank in Enum.GetValues(typeof(MouthVoiceBankType)))
+            {
+                foreach (VoiceEventKind kind in new[] { VoiceEventKind.IdleMoan, VoiceEventKind.AutonomousGag })
+                {
+                    AudioClip prevVoice = null;
+                    var distinctVoice = new HashSet<AudioClip>();
+                    for (int i = 0; i < 12; i++)
+                    {
+                        AudioClip picked = controller.PickNextVoiceClip(bank, kind);
+                        Assert.That(picked, Is.Not.Null, $"Null voice clip for {bank}/{kind}");
+                        if (prevVoice != null)
+                        {
+                            Assert.That(picked, Is.Not.SameAs(prevVoice), $"Consecutive repeat in {bank}/{kind}");
+                        }
+                        distinctVoice.Add(picked);
+                        prevVoice = picked;
+                    }
+                    Assert.That(distinctVoice.Count, Is.GreaterThanOrEqualTo(3), $"Expected 3 voice clips for {bank}/{kind}");
+                }
+            }
+
+            // Verify TickAudio updates breath clip on state change & 2*PI cycle wrap, and stops when Unconscious
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            AudioSource breathSource = go.transform.Find("BreathChannel").GetComponent<AudioSource>();
+
+            var calmStart = MakeSnapshot(ConsciousnessState.Normal, ArousalState.Calm, breathingIntensity: 20f, arousal: 10f, breathingPhaseRad: 0.5f);
+            controller.TickAudio(in calmStart, masks, equip, 0f, 0f, false);
+            AudioClip firstCalmClip = breathSource.clip;
+            Assert.That(firstCalmClip, Is.Not.Null);
+
+            var calmWrap = MakeSnapshot(ConsciousnessState.Normal, ArousalState.Calm, breathingIntensity: 20f, arousal: 10f, breathingPhaseRad: 0.1f);
+            controller.TickAudio(in calmWrap, masks, equip, 0f, 0f, false);
+            AudioClip secondCalmClip = breathSource.clip;
+            Assert.That(secondCalmClip, Is.Not.Null);
+            Assert.That(secondCalmClip, Is.Not.SameAs(firstCalmClip));
+
+            var unconscious = MakeSnapshot(ConsciousnessState.Unconscious, ArousalState.Calm, breathingIntensity: 0f, arousal: 10f, breathingPhaseRad: 0f);
+            controller.TickAudio(in unconscious, masks, equip, 0f, 0f, false);
+            Assert.That(controller.IsBreathingLoopActive, Is.False);
+
+            var recovered = MakeSnapshot(ConsciousnessState.Normal, ArousalState.Calm, breathingIntensity: 40f, arousal: 20f, breathingPhaseRad: 0.2f);
+            controller.TickAudio(in recovered, masks, equip, 0f, 0f, false);
+            Assert.That(controller.CurrentRoutingState.ActiveBreathState, Is.EqualTo(BreathAudioState.RecoveryGasp));
+            Assert.That(controller.IsBreathingLoopActive, Is.True);
         }
     }
 }
