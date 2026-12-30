@@ -30,6 +30,12 @@ namespace BDSMGame.Core.Animation
         public float MaskEdgeStretchAmount { get; }
         public float GagHunchAmount { get; }
         public float BeggingHipSway { get; }
+        public float LeftFingerCurl { get; }
+        public float RightFingerCurl { get; }
+        public float FingerSplay { get; }
+        public float FingerClawFlutter { get; }
+        public float ElbowBendAmount { get; }
+        public float KneeBendAmount { get; }
 
         public ProceduralMotionOutput(
             float chestBreathOffset,
@@ -43,7 +49,13 @@ namespace BDSMGame.Core.Animation
             float restraintChainTension,
             float maskEdgeStretchAmount,
             float gagHunchAmount,
-            float beggingHipSway)
+            float beggingHipSway,
+            float leftFingerCurl,
+            float rightFingerCurl,
+            float fingerSplay,
+            float fingerClawFlutter,
+            float elbowBendAmount,
+            float kneeBendAmount)
         {
             ChestBreathOffset = chestBreathOffset;
             MicroTremorAmplitude = microTremorAmplitude;
@@ -57,6 +69,12 @@ namespace BDSMGame.Core.Animation
             MaskEdgeStretchAmount = maskEdgeStretchAmount;
             GagHunchAmount = gagHunchAmount;
             BeggingHipSway = beggingHipSway;
+            LeftFingerCurl = leftFingerCurl;
+            RightFingerCurl = rightFingerCurl;
+            FingerSplay = fingerSplay;
+            FingerClawFlutter = fingerClawFlutter;
+            ElbowBendAmount = elbowBendAmount;
+            KneeBendAmount = kneeBendAmount;
         }
 
         public bool HasAnyNaN()
@@ -72,7 +90,13 @@ namespace BDSMGame.Core.Animation
                 || IsInvalid(RestraintChainTension)
                 || IsInvalid(MaskEdgeStretchAmount)
                 || IsInvalid(GagHunchAmount)
-                || IsInvalid(BeggingHipSway);
+                || IsInvalid(BeggingHipSway)
+                || IsInvalid(LeftFingerCurl)
+                || IsInvalid(RightFingerCurl)
+                || IsInvalid(FingerSplay)
+                || IsInvalid(FingerClawFlutter)
+                || IsInvalid(ElbowBendAmount)
+                || IsInvalid(KneeBendAmount);
         }
 
         private static bool IsInvalid(float v) => float.IsNaN(v) || float.IsInfinity(v);
@@ -138,10 +162,11 @@ namespace BDSMGame.Core.Animation
             float armMaskPull = 0f;
             float maskEdgeStretch = 0f;
             float chainTension = unconscious && input.ArmsRestrained ? 0.2f : 0f;
+            float struggleLevel = 0f;
 
             if (!unconscious)
             {
-                float struggleLevel = p.ConsciousnessState switch
+                struggleLevel = p.ConsciousnessState switch
                 {
                     ConsciousnessState.Gasping => 0.35f,
                     ConsciousnessState.Struggling => 0.85f,
@@ -180,6 +205,98 @@ namespace BDSMGame.Core.Animation
                 }
             }
 
+            // Layer 6: Articulated elbows, knees, hands, and 5-finger curl/splay/claw
+            float leftFingerCurl;
+            float rightFingerCurl;
+            float fingerSplay;
+            float fingerClawFlutter;
+            float elbowBendAmount;
+            float kneeBendAmount;
+
+            if (unconscious)
+            {
+                leftFingerCurl = 0.06f;
+                rightFingerCurl = 0.06f;
+                fingerSplay = 0.45f;
+                fingerClawFlutter = 0f;
+                elbowBendAmount = 0.28f;
+                kneeBendAmount = 0.30f;
+            }
+            else
+            {
+                bool isStruggling = p.ConsciousnessState == ConsciousnessState.Struggling;
+                bool maskClaw = !input.ArmsRestrained && input.WearingMask && isStruggling;
+                bool boundStruggle = input.ArmsRestrained && isStruggling;
+                bool inClimax = p.ArousalState == ArousalState.Climax;
+
+                float climaxCurl = inClimax
+                    ? Mathf.Lerp(0.62f, 0.96f, 0.5f + 0.5f * Mathf.Sin(safeTime * 11.5f)) * Mathf.Max(0.65f, climaxIntensity)
+                    : 0f;
+
+                float baseCurl = 0.25f + 0.18f * (edgeTension / 100f) + 0.28f * gagHunch + 0.20f * afterglowTwitch + 0.25f * struggleLevel;
+                if (maskClaw) baseCurl = Mathf.Max(baseCurl, 0.84f);
+                else if (boundStruggle) baseCurl = Mathf.Max(baseCurl, 0.80f);
+
+                float targetCurl = Mathf.Max(baseCurl, climaxCurl);
+                float waveScale = (struggleLevel > 0f || inClimax) ? 0.06f : 0f;
+                leftFingerCurl = Mathf.Clamp01(targetCurl + Mathf.Sin(safeTime * 9.3f) * waveScale);
+                rightFingerCurl = Mathf.Clamp01(targetCurl + Mathf.Sin(safeTime * 9.3f + 1.4f) * waveScale);
+
+                if (maskClaw)
+                {
+                    leftFingerCurl = Mathf.Max(leftFingerCurl, 0.76f);
+                    rightFingerCurl = Mathf.Max(rightFingerCurl, 0.76f);
+                }
+                else if (boundStruggle)
+                {
+                    leftFingerCurl = Mathf.Max(leftFingerCurl, 0.72f);
+                    rightFingerCurl = Mathf.Max(rightFingerCurl, 0.72f);
+                }
+
+                float clenchTightness = Mathf.Clamp01((targetCurl - 0.35f) / 0.65f);
+                fingerSplay = maskClaw
+                    ? Mathf.Clamp01(0.62f + 0.14f * Mathf.Sin(safeTime * 13.7f))
+                    : Mathf.Clamp01(0.28f + 0.30f * eyeAnticipation + 0.18f * gagHunch - 0.22f * clenchTightness);
+
+                float flutterAmp = Mathf.Clamp01(
+                    (isStruggling ? 0.90f : struggleLevel * 0.5f)
+                    + (armMaskPull > 0f ? 0.45f : 0f)
+                    + (inClimax ? 0.75f * Mathf.Max(0.5f, climaxIntensity) : 0f));
+
+                if (flutterAmp > 0f)
+                {
+                    float rawFlutter = Mathf.Sin(safeTime * 23.1f + 0.7f) * 0.65f + Mathf.Cos(safeTime * 37.3f) * 0.35f;
+                    // Avoid exact zero crossings during active struggle/climax frames
+                    if (Mathf.Abs(rawFlutter) < 0.18f)
+                    {
+                        rawFlutter = rawFlutter >= 0f ? 0.18f : -0.18f;
+                    }
+                    fingerClawFlutter = Mathf.Clamp(rawFlutter * flutterAmp, -1f, 1f);
+                }
+                else
+                {
+                    fingerClawFlutter = 0f;
+                }
+
+                elbowBendAmount = Mathf.Clamp01(
+                    0.10f
+                    + armMaskPull * 0.75f
+                    + struggleLevel * 0.42f
+                    + gagHunch * 0.32f
+                    + climaxArch * 0.38f);
+
+                float kneeTremble = (inClimax || struggleLevel > 0f)
+                    ? (0.5f + 0.5f * Mathf.Sin(safeTime * 17.5f)) * 0.14f
+                    : 0f;
+                kneeBendAmount = Mathf.Clamp01(
+                    0.08f
+                    + struggleLevel * 0.34f
+                    + gagHunch * 0.20f
+                    + (inClimax ? 0.28f + climaxArch * 0.42f : 0f)
+                    + afterglowTwitch * 0.15f
+                    + kneeTremble);
+            }
+
             return new ProceduralMotionOutput(
                 chestBreathOffset,
                 tremorAmp,
@@ -192,7 +309,13 @@ namespace BDSMGame.Core.Animation
                 chainTension,
                 maskEdgeStretch,
                 gagHunch,
-                beggingHipSway);
+                beggingHipSway,
+                leftFingerCurl,
+                rightFingerCurl,
+                fingerSplay,
+                fingerClawFlutter,
+                elbowBendAmount,
+                kneeBendAmount);
         }
 
         private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);

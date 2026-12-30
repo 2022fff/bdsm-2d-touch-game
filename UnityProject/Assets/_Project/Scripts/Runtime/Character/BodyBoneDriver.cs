@@ -6,6 +6,14 @@ namespace BDSMGame.Runtime.Character
 {
     public sealed class BodyBoneDriver : MonoBehaviour
     {
+        private static readonly string[] FingerNames =
+        {
+            "Finger_Thumb", "Finger_Index", "Finger_Middle", "Finger_Ring", "Finger_Pinky"
+        };
+
+        private static readonly float[] FingerCurlScale = { 0.75f, 0.90f, 1.00f, 1.08f, 1.15f };
+        private static readonly float[] FingerSplayBias = { -1.6f, -0.8f, 0.0f, 0.8f, 1.5f };
+
         [SerializeField] private Transform headBone;
         [SerializeField] private Transform torsoBone;
         [SerializeField] private Transform chestLeftBone;
@@ -13,10 +21,30 @@ namespace BDSMGame.Runtime.Character
         [SerializeField] private Transform waistBone;
         [SerializeField] private Transform armLeftBone;
         [SerializeField] private Transform armRightBone;
+        [SerializeField] private Transform elbowLeftBone;
+        [SerializeField] private Transform elbowRightBone;
+        [SerializeField] private Transform forearmLeftBone;
+        [SerializeField] private Transform forearmRightBone;
+        [SerializeField] private Transform wristLeftBone;
+        [SerializeField] private Transform wristRightBone;
+        [SerializeField] private Transform handLeftBone;
+        [SerializeField] private Transform handRightBone;
+        [SerializeField] private Transform[] leftFingerBones = new Transform[5];
+        [SerializeField] private Transform[] rightFingerBones = new Transform[5];
         [SerializeField] private Transform legLeftBone;
         [SerializeField] private Transform legRightBone;
+        [SerializeField] private Transform kneeLeftBone;
+        [SerializeField] private Transform kneeRightBone;
+        [SerializeField] private Transform shinLeftBone;
+        [SerializeField] private Transform shinRightBone;
+        [SerializeField] private Transform ankleLeftBone;
+        [SerializeField] private Transform ankleRightBone;
+        [SerializeField] private Transform footLeftBone;
+        [SerializeField] private Transform footRightBone;
         [SerializeField] private Transform ikAnchorHandL;
         [SerializeField] private Transform ikAnchorHandR;
+        [SerializeField] private Transform ikAnchorFootL;
+        [SerializeField] private Transform ikAnchorFootR;
         [SerializeField] private Transform maskEdgeGrabAnchorL;
         [SerializeField] private Transform maskEdgeGrabAnchorR;
 
@@ -27,10 +55,30 @@ namespace BDSMGame.Runtime.Character
         public Transform WaistBone => waistBone;
         public Transform ArmLeftBone => armLeftBone;
         public Transform ArmRightBone => armRightBone;
+        public Transform ElbowLeftBone => elbowLeftBone;
+        public Transform ElbowRightBone => elbowRightBone;
+        public Transform ForearmLeftBone => forearmLeftBone;
+        public Transform ForearmRightBone => forearmRightBone;
+        public Transform WristLeftBone => wristLeftBone;
+        public Transform WristRightBone => wristRightBone;
+        public Transform HandLeftBone => handLeftBone;
+        public Transform HandRightBone => handRightBone;
+        public IReadOnlyList<Transform> LeftFingerBones => leftFingerBones;
+        public IReadOnlyList<Transform> RightFingerBones => rightFingerBones;
         public Transform LegLeftBone => legLeftBone;
         public Transform LegRightBone => legRightBone;
+        public Transform KneeLeftBone => kneeLeftBone;
+        public Transform KneeRightBone => kneeRightBone;
+        public Transform ShinLeftBone => shinLeftBone;
+        public Transform ShinRightBone => shinRightBone;
+        public Transform AnkleLeftBone => ankleLeftBone;
+        public Transform AnkleRightBone => ankleRightBone;
+        public Transform FootLeftBone => footLeftBone;
+        public Transform FootRightBone => footRightBone;
         public Transform IkAnchorHandL => ikAnchorHandL;
         public Transform IkAnchorHandR => ikAnchorHandR;
+        public Transform IkAnchorFootL => ikAnchorFootL;
+        public Transform IkAnchorFootR => ikAnchorFootR;
         public Transform MaskEdgeGrabAnchorL => maskEdgeGrabAnchorL;
         public Transform MaskEdgeGrabAnchorR => maskEdgeGrabAnchorR;
 
@@ -41,20 +89,71 @@ namespace BDSMGame.Runtime.Character
             public Quaternion LocalRotation;
         }
 
+        private struct LimbChainBind
+        {
+            public BindPose Upper;
+            public BindPose Mid;
+            public BindPose End;
+            public float UpperLen;
+            public float LowerLen;
+            public Vector2 RestTargetLocal;
+        }
+
         private BindPose headBind;
         private BindPose torsoBind;
         private BindPose chestLeftBind;
         private BindPose chestRightBind;
         private BindPose waistBind;
-        private BindPose armLeftBind;
-        private BindPose armRightBind;
-        private BindPose legLeftBind;
-        private BindPose legRightBind;
+        private LimbChainBind armLeftChain;
+        private LimbChainBind armRightChain;
+        private LimbChainBind legLeftChain;
+        private LimbChainBind legRightChain;
+        private readonly BindPose[] leftFingerBinds = new BindPose[5];
+        private readonly BindPose[] rightFingerBinds = new BindPose[5];
         private bool bindPoseCaptured;
 
         private void Awake()
         {
             CaptureBindPose();
+        }
+
+        public static bool SolveTwoBoneIK(
+            Vector2 rootPos,
+            Vector2 targetPos,
+            float upperLen,
+            float lowerLen,
+            float bendDirSign,
+            out float upperAngleDeg,
+            out float elbowLocalAngleDeg)
+        {
+            if (!IsFinite(rootPos.x) || !IsFinite(rootPos.y)
+                || !IsFinite(targetPos.x) || !IsFinite(targetPos.y)
+                || !IsFinite(upperLen) || !IsFinite(lowerLen)
+                || upperLen <= 1e-5f || lowerLen <= 1e-5f)
+            {
+                upperAngleDeg = 0f;
+                elbowLocalAngleDeg = 0f;
+                return false;
+            }
+
+            float sign = bendDirSign < 0f ? -1f : 1f;
+            Vector2 delta = targetPos - rootPos;
+            float dist = delta.magnitude;
+            float baseAngleRad = dist > 1e-5f ? Mathf.Atan2(delta.y, delta.x) : 0f;
+
+            float minReach = Mathf.Max(Mathf.Abs(upperLen - lowerLen), 1e-4f);
+            float maxReach = upperLen + lowerLen;
+            float d = Mathf.Clamp(dist, minReach, maxReach);
+
+            float cosShoulder = Mathf.Clamp((d * d + upperLen * upperLen - lowerLen * lowerLen) / (2f * upperLen * d), -1f, 1f);
+            float cosElbow = Mathf.Clamp((d * d - upperLen * upperLen - lowerLen * lowerLen) / (2f * upperLen * lowerLen), -1f, 1f);
+
+            float alpha = Mathf.Acos(cosShoulder);
+            float beta = Mathf.Acos(cosElbow);
+
+            upperAngleDeg = (baseAngleRad - sign * alpha) * Mathf.Rad2Deg;
+            elbowLocalAngleDeg = (sign * beta) * Mathf.Rad2Deg;
+            return true;
         }
 
         public void ResolveBones()
@@ -74,12 +173,36 @@ namespace BDSMGame.Runtime.Character
             chestLeftBone = Resolve(chestLeftBone, lookup, "BreastLeft", "ChestLeft");
             chestRightBone = Resolve(chestRightBone, lookup, "BreastRight", "ChestRight");
             waistBone = Resolve(waistBone, lookup, "Waist");
-            armLeftBone = Resolve(armLeftBone, lookup, "ArmLeft");
-            armRightBone = Resolve(armRightBone, lookup, "ArmRight");
-            legLeftBone = Resolve(legLeftBone, lookup, "LegLeft");
-            legRightBone = Resolve(legRightBone, lookup, "LegRight");
+
+            armLeftBone = Resolve(armLeftBone, lookup, "UpperArmL", "ArmLeft");
+            armRightBone = Resolve(armRightBone, lookup, "UpperArmR", "ArmRight");
+            elbowLeftBone = Resolve(elbowLeftBone, lookup, "ElbowL");
+            elbowRightBone = Resolve(elbowRightBone, lookup, "ElbowR");
+            forearmLeftBone = Resolve(forearmLeftBone, lookup, "ForearmL");
+            forearmRightBone = Resolve(forearmRightBone, lookup, "ForearmR");
+            wristLeftBone = Resolve(wristLeftBone, lookup, "WristL");
+            wristRightBone = Resolve(wristRightBone, lookup, "WristR");
+            handLeftBone = Resolve(handLeftBone, lookup, "HandL");
+            handRightBone = Resolve(handRightBone, lookup, "HandR");
+
+            ResolveFingers(handLeftBone, ref leftFingerBones);
+            ResolveFingers(handRightBone, ref rightFingerBones);
+
+            legLeftBone = Resolve(legLeftBone, lookup, "ThighL", "LegLeft");
+            legRightBone = Resolve(legRightBone, lookup, "ThighR", "LegRight");
+            kneeLeftBone = Resolve(kneeLeftBone, lookup, "KneeL");
+            kneeRightBone = Resolve(kneeRightBone, lookup, "KneeR");
+            shinLeftBone = Resolve(shinLeftBone, lookup, "ShinL");
+            shinRightBone = Resolve(shinRightBone, lookup, "ShinR");
+            ankleLeftBone = Resolve(ankleLeftBone, lookup, "AnkleL");
+            ankleRightBone = Resolve(ankleRightBone, lookup, "AnkleR");
+            footLeftBone = Resolve(footLeftBone, lookup, "FootL");
+            footRightBone = Resolve(footRightBone, lookup, "FootR");
+
             ikAnchorHandL = Resolve(ikAnchorHandL, lookup, "IkAnchor_HandL");
             ikAnchorHandR = Resolve(ikAnchorHandR, lookup, "IkAnchor_HandR");
+            ikAnchorFootL = Resolve(ikAnchorFootL, lookup, "IkAnchor_FootL");
+            ikAnchorFootR = Resolve(ikAnchorFootR, lookup, "IkAnchor_FootR");
             maskEdgeGrabAnchorL = Resolve(maskEdgeGrabAnchorL, lookup, "MaskEdgeGrabAnchorL");
             maskEdgeGrabAnchorR = Resolve(maskEdgeGrabAnchorR, lookup, "MaskEdgeGrabAnchorR");
         }
@@ -92,10 +215,14 @@ namespace BDSMGame.Runtime.Character
             chestLeftBind = Capture(chestLeftBone);
             chestRightBind = Capture(chestRightBone);
             waistBind = Capture(waistBone);
-            armLeftBind = Capture(armLeftBone);
-            armRightBind = Capture(armRightBone);
-            legLeftBind = Capture(legLeftBone);
-            legRightBind = Capture(legRightBone);
+
+            armLeftChain = CaptureLimbChain(armLeftBone, elbowLeftBone, wristLeftBone, 1.18f, 1.12f);
+            armRightChain = CaptureLimbChain(armRightBone, elbowRightBone, wristRightBone, 1.18f, 1.12f);
+            legLeftChain = CaptureLimbChain(legLeftBone, kneeLeftBone, ankleLeftBone, 1.78f, 1.72f);
+            legRightChain = CaptureLimbChain(legRightBone, kneeRightBone, ankleRightBone, 1.78f, 1.72f);
+
+            CaptureFingers(leftFingerBones, leftFingerBinds);
+            CaptureFingers(rightFingerBones, rightFingerBinds);
             bindPoseCaptured = true;
         }
 
@@ -149,11 +276,15 @@ namespace BDSMGame.Runtime.Character
                 headBone.localRotation = headBind.LocalRotation * Quaternion.Euler(0f, 0f, rotZ);
             }
 
-            ApplyArm(armLeftBone, armLeftBind, ikAnchorHandL, maskEdgeGrabAnchorL, output, armsRestrained, isLeft: true);
-            ApplyArm(armRightBone, armRightBind, ikAnchorHandR, maskEdgeGrabAnchorR, output, armsRestrained, isLeft: false);
+            ApplyArm(
+                armLeftBone, elbowLeftBone, wristLeftBone, leftFingerBones, leftFingerBinds,
+                armLeftChain, ikAnchorHandL, maskEdgeGrabAnchorL, output, armsRestrained, isLeft: true);
+            ApplyArm(
+                armRightBone, elbowRightBone, wristRightBone, rightFingerBones, rightFingerBinds,
+                armRightChain, ikAnchorHandR, maskEdgeGrabAnchorR, output, armsRestrained, isLeft: false);
 
-            ApplyLeg(legLeftBone, legLeftBind, output, isLeft: true);
-            ApplyLeg(legRightBone, legRightBind, output, isLeft: false);
+            ApplyLeg(legLeftBone, kneeLeftBone, ankleLeftBone, legLeftChain, ikAnchorFootL, output, isLeft: true);
+            ApplyLeg(legRightBone, kneeRightBone, ankleRightBone, legRightChain, ikAnchorFootR, output, isLeft: false);
         }
 
         private void ApplyChest(Transform bone, in BindPose bind, in ProceduralMotionOutput output, bool isLeft)
@@ -172,6 +303,92 @@ namespace BDSMGame.Runtime.Character
         }
 
         private void ApplyArm(
+            Transform upperBone,
+            Transform elbowBone,
+            Transform wristBone,
+            Transform[] fingers,
+            BindPose[] fingerBinds,
+            in LimbChainBind chain,
+            Transform ikAnchor,
+            Transform maskAnchor,
+            in ProceduralMotionOutput output,
+            bool armsRestrained,
+            bool isLeft)
+        {
+            if (!chain.Upper.Valid)
+            {
+                return;
+            }
+
+            if (elbowBone == null || wristBone == null || upperBone.parent == null)
+            {
+                ApplyArmLegacy(upperBone, chain.Upper, ikAnchor, maskAnchor, output, armsRestrained, isLeft);
+                return;
+            }
+
+            float sideSign = isLeft ? -1f : 1f;
+            float curl = isLeft ? output.LeftFingerCurl : output.RightFingerCurl;
+            Transform parent = upperBone.parent;
+            Vector2 rootLocal = (Vector2)chain.Upper.LocalPosition + output.MicroTremorOffset * 0.25f;
+
+            Vector2 targetLocal;
+            if (armsRestrained)
+            {
+                Vector2 anchorLocal = ikAnchor != null
+                    ? (Vector2)parent.InverseTransformPoint(ikAnchor.position)
+                    : chain.RestTargetLocal;
+                float tug = Mathf.Clamp01(output.RestraintChainTension * 0.08f + output.ElbowBendAmount * 0.14f);
+                targetLocal = Vector2.Lerp(anchorLocal, rootLocal, tug);
+                targetLocal.y -= output.UnconsciousDroopWeight * 0.12f;
+                targetLocal += output.MicroTremorOffset * 0.5f;
+            }
+            else
+            {
+                Vector2 relaxedTarget = chain.RestTargetLocal;
+                if (output.UnconsciousDroopWeight > 0f)
+                {
+                    relaxedTarget.y -= output.UnconsciousDroopWeight * 0.14f;
+                    relaxedTarget.x -= sideSign * output.UnconsciousDroopWeight * 0.14f;
+                }
+                else if (output.ElbowBendAmount > 0f)
+                {
+                    Vector2 flexedTarget = rootLocal + new Vector2(sideSign * 0.28f, -chain.UpperLen * 0.65f);
+                    relaxedTarget = Vector2.Lerp(relaxedTarget, flexedTarget, output.ElbowBendAmount * 0.35f);
+                }
+
+                targetLocal = relaxedTarget;
+                if (output.ArmMaskPullWeight > 0f)
+                {
+                    Transform maskTarget = maskAnchor != null ? maskAnchor : headBone;
+                    if (maskTarget != null)
+                    {
+                        float pull = Mathf.Clamp01(output.ArmMaskPullWeight);
+                        Vector2 maskLocal = parent.InverseTransformPoint(maskTarget.position);
+                        maskLocal += new Vector2(
+                            output.FingerClawFlutter * 0.035f * sideSign,
+                            Mathf.Abs(output.FingerClawFlutter) * 0.025f) * pull;
+                        targetLocal = Vector2.Lerp(relaxedTarget, maskLocal, pull);
+                    }
+                }
+            }
+
+            if (SolveTwoBoneIK(rootLocal, targetLocal, chain.UpperLen, chain.LowerLen, sideSign, out float upperDeg, out float elbowDeg))
+            {
+                upperBone.localPosition = new Vector3(rootLocal.x, rootLocal.y, chain.Upper.LocalPosition.z);
+                upperBone.localRotation = Quaternion.Euler(0f, 0f, upperDeg + 90f);
+                elbowBone.localRotation = Quaternion.Euler(0f, 0f, elbowDeg);
+            }
+
+            if (chain.End.Valid)
+            {
+                float wristDelta = sideSign * (output.ArmMaskPullWeight * 22f + curl * 10f - output.UnconsciousDroopWeight * 16f);
+                wristBone.localRotation = chain.End.LocalRotation * Quaternion.Euler(0f, 0f, wristDelta);
+            }
+
+            ApplyFingers(fingers, fingerBinds, curl, output.FingerSplay, output.FingerClawFlutter, sideSign);
+        }
+
+        private void ApplyArmLegacy(
             Transform bone,
             in BindPose bind,
             Transform ikAnchor,
@@ -180,11 +397,6 @@ namespace BDSMGame.Runtime.Character
             bool armsRestrained,
             bool isLeft)
         {
-            if (!bind.Valid)
-            {
-                return;
-            }
-
             Vector3 pos = bind.LocalPosition + new Vector3(output.MicroTremorOffset.x * 0.4f, output.MicroTremorOffset.y * 0.4f, 0f);
             float rotDelta = 0f;
 
@@ -197,7 +409,6 @@ namespace BDSMGame.Runtime.Character
                     targetLocal.z = bind.LocalPosition.z;
                     float pull = Mathf.Clamp01(output.ArmMaskPullWeight);
                     pos = Vector3.Lerp(pos, targetLocal, pull * 0.55f);
-                    // Rotate arm inward toward mask/face
                     rotDelta = (isLeft ? -1f : 1f) * 32f * pull;
                 }
             }
@@ -218,19 +429,170 @@ namespace BDSMGame.Runtime.Character
             bone.localRotation = bind.LocalRotation * Quaternion.Euler(0f, 0f, rotDelta);
         }
 
-        private void ApplyLeg(Transform bone, in BindPose bind, in ProceduralMotionOutput output, bool isLeft)
+        private void ApplyLeg(
+            Transform thighBone,
+            Transform kneeBone,
+            Transform ankleBone,
+            in LimbChainBind chain,
+            Transform ikAnchorFoot,
+            in ProceduralMotionOutput output,
+            bool isLeft)
         {
-            if (!bind.Valid)
+            if (!chain.Upper.Valid)
             {
                 return;
             }
 
+            if (kneeBone == null || ankleBone == null || thighBone.parent == null)
+            {
+                ApplyLegLegacy(thighBone, chain.Upper, output, isLeft);
+                return;
+            }
+
+            float sideSign = isLeft ? -1f : 1f;
+            Transform parent = thighBone.parent;
+            Vector2 rootLocal = (Vector2)chain.Upper.LocalPosition + new Vector2(
+                output.BeggingHipSway * 0.15f + output.MicroTremorOffset.x * 0.25f,
+                output.MicroTremorOffset.y * 0.25f - output.UnconsciousDroopWeight * 0.04f);
+
+            Vector2 baseTarget = ikAnchorFoot != null
+                ? (Vector2)parent.InverseTransformPoint(ikAnchorFoot.position)
+                : chain.RestTargetLocal;
+
+            Vector2 toFoot = baseTarget - rootLocal;
+            float baseDist = toFoot.magnitude;
+            float flexPull = Mathf.Clamp(output.KneeBendAmount * 0.34f, 0f, baseDist * 0.35f);
+            Vector2 targetLocal = baseDist > 1e-4f
+                ? baseTarget - (toFoot / baseDist) * flexPull
+                : baseTarget;
+            targetLocal.x += sideSign * output.ClimaxArchAmount * 0.06f + output.MicroTremorOffset.x * 1.2f;
+
+            // Opposite bend sign from arms so knees flare naturally outward
+            if (SolveTwoBoneIK(rootLocal, targetLocal, chain.UpperLen, chain.LowerLen, -sideSign, out float thighDeg, out float kneeDeg))
+            {
+                thighBone.localPosition = new Vector3(rootLocal.x, rootLocal.y, chain.Upper.LocalPosition.z);
+                thighBone.localRotation = Quaternion.Euler(0f, 0f, thighDeg + 90f);
+                kneeBone.localRotation = Quaternion.Euler(0f, 0f, kneeDeg);
+            }
+
+            if (chain.End.Valid)
+            {
+                float ankleDelta = sideSign * (output.ClimaxArchAmount * 18f - output.UnconsciousDroopWeight * 12f);
+                ankleBone.localRotation = chain.End.LocalRotation * Quaternion.Euler(0f, 0f, ankleDelta);
+            }
+        }
+
+        private static void ApplyLegLegacy(Transform bone, in BindPose bind, in ProceduralMotionOutput output, bool isLeft)
+        {
             Vector3 pos = bind.LocalPosition;
             pos.x += output.BeggingHipSway * 0.25f + output.MicroTremorOffset.x * 0.35f;
             pos.y += output.MicroTremorOffset.y * 0.35f - output.UnconsciousDroopWeight * 0.05f;
             float rotDelta = (isLeft ? 1f : -1f) * output.ClimaxArchAmount * 4f;
             bone.localPosition = pos;
             bone.localRotation = bind.LocalRotation * Quaternion.Euler(0f, 0f, rotDelta);
+        }
+
+        private static void ApplyFingers(
+            Transform[] fingers,
+            BindPose[] binds,
+            float curl,
+            float splay,
+            float clawFlutter,
+            float sideSign)
+        {
+            if (fingers == null)
+            {
+                return;
+            }
+
+            int count = Mathf.Min(fingers.Length, binds.Length);
+            for (int i = 0; i < count; i++)
+            {
+                if (!binds[i].Valid || fingers[i] == null)
+                {
+                    continue;
+                }
+
+                // Thumb curls opposite the 4 fingers to oppose across the palm
+                float curlDir = i == 0 ? -sideSign : sideSign;
+                float curlDeg = curlDir * curl * 52f * FingerCurlScale[i];
+                float splayDeg = sideSign * splay * 15f * FingerSplayBias[i];
+                float flutterPhase = ((i & 1) == 0 ? 1f : -1f) * (0.75f + 0.12f * i);
+                float flutterDeg = sideSign * clawFlutter * 14f * flutterPhase;
+
+                fingers[i].localRotation = binds[i].LocalRotation * Quaternion.Euler(0f, 0f, curlDeg + splayDeg + flutterDeg);
+            }
+        }
+
+        private static void ResolveFingers(Transform hand, ref Transform[] target)
+        {
+            if (target == null || target.Length != FingerNames.Length)
+            {
+                target = new Transform[FingerNames.Length];
+            }
+
+            if (hand == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < FingerNames.Length; i++)
+            {
+                if (target[i] == null)
+                {
+                    target[i] = hand.Find(FingerNames[i]);
+                }
+            }
+        }
+
+        private static void CaptureFingers(Transform[] fingers, BindPose[] binds)
+        {
+            if (fingers == null)
+            {
+                return;
+            }
+
+            int count = Mathf.Min(fingers.Length, binds.Length);
+            for (int i = 0; i < count; i++)
+            {
+                binds[i] = Capture(fingers[i]);
+            }
+        }
+
+        private static LimbChainBind CaptureLimbChain(
+            Transform upper,
+            Transform mid,
+            Transform end,
+            float defaultUpperLen,
+            float defaultLowerLen)
+        {
+            var chain = new LimbChainBind
+            {
+                Upper = Capture(upper),
+                Mid = Capture(mid),
+                End = Capture(end),
+                UpperLen = defaultUpperLen,
+                LowerLen = defaultLowerLen
+            };
+
+            if (upper != null && mid != null)
+            {
+                float measuredUpper = mid.localPosition.magnitude;
+                if (measuredUpper > 1e-4f) chain.UpperLen = measuredUpper;
+            }
+
+            if (mid != null && end != null)
+            {
+                float measuredLower = mid.InverseTransformPoint(end.position).magnitude;
+                if (measuredLower > 1e-4f) chain.LowerLen = measuredLower;
+            }
+
+            if (upper != null && upper.parent != null && end != null)
+            {
+                chain.RestTargetLocal = upper.parent.InverseTransformPoint(end.position);
+            }
+
+            return chain;
         }
 
         private static Transform Resolve(Transform current, Dictionary<string, Transform> lookup, params string[] names)
@@ -257,5 +619,7 @@ namespace BDSMGame.Runtime.Character
                 ? default
                 : new BindPose { Valid = true, LocalPosition = bone.localPosition, LocalRotation = bone.localRotation };
         }
+
+        private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
     }
 }

@@ -343,7 +343,7 @@ namespace BDSMGame.Tests.EditMode
                 Assert.That(zones.Length, Is.EqualTo(totalZoneCount), $"Expected all {totalZoneCount} BodyZoneHitbox zones on {prefabPath}");
 
                 var renderers = prefab.GetComponentsInChildren<SpriteRenderer>(true);
-                Assert.That(renderers.Length, Is.EqualTo(12), $"Expected 12 SpriteRenderers on {prefabPath}");
+                Assert.That(renderers.Length, Is.EqualTo(30), $"Expected 30 SpriteRenderers on {prefabPath}");
                 Assert.That(renderers.All(r => r.sprite != null), Is.True, $"All SpriteRenderers must have sprites on {prefabPath}");
 
                 var transformNames = prefab.GetComponentsInChildren<Transform>(true).Select(t => t.name).ToHashSet();

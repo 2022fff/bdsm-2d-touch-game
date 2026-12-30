@@ -38,14 +38,6 @@ namespace BDSMGame.Editor
             public readonly PoseId PoseId;
             public readonly string Key;
             public readonly Vector3 PelvisPos;
-            public readonly Vector3 ArmLeftPos;
-            public readonly float ArmLeftRotZ;
-            public readonly Vector3 ArmRightPos;
-            public readonly float ArmRightRotZ;
-            public readonly Vector3 LegLeftPos;
-            public readonly float LegLeftRotZ;
-            public readonly Vector3 LegRightPos;
-            public readonly float LegRightRotZ;
             public readonly Vector3 IkHandL;
             public readonly Vector3 IkHandR;
             public readonly Vector3 IkFootL;
@@ -55,24 +47,12 @@ namespace BDSMGame.Editor
                 PoseId poseId,
                 string key,
                 Vector3 pelvisPos,
-                Vector3 armLeftPos, float armLeftRotZ,
-                Vector3 armRightPos, float armRightRotZ,
-                Vector3 legLeftPos, float legLeftRotZ,
-                Vector3 legRightPos, float legRightRotZ,
                 Vector3 ikHandL, Vector3 ikHandR,
                 Vector3 ikFootL, Vector3 ikFootR)
             {
                 PoseId = poseId;
                 Key = key;
                 PelvisPos = pelvisPos;
-                ArmLeftPos = armLeftPos;
-                ArmLeftRotZ = armLeftRotZ;
-                ArmRightPos = armRightPos;
-                ArmRightRotZ = armRightRotZ;
-                LegLeftPos = legLeftPos;
-                LegLeftRotZ = legLeftRotZ;
-                LegRightPos = legRightPos;
-                LegRightRotZ = legRightRotZ;
                 IkHandL = ikHandL;
                 IkHandR = ikHandR;
                 IkFootL = ikFootL;
@@ -88,37 +68,21 @@ namespace BDSMGame.Editor
             new PoseLayoutSpec(
                 PoseId.XFrameRestraint, "XFrameRestraint",
                 new Vector3(0f, -0.35f, 0f),
-                new Vector3(-1.25f, 1.25f, 0f), 42f,
-                new Vector3(1.25f, 1.25f, 0f), -42f,
-                new Vector3(-0.72f, -1.95f, 0f), -14f,
-                new Vector3(0.72f, -1.95f, 0f), 14f,
                 new Vector3(-2.15f, 3.35f, 0f), new Vector3(2.15f, 3.35f, 0f),
                 new Vector3(-1.20f, -3.95f, 0f), new Vector3(1.20f, -3.95f, 0f)),
             new PoseLayoutSpec(
                 PoseId.ChairSpread, "ChairSpread",
                 new Vector3(0f, -0.55f, 0f),
-                new Vector3(-1.35f, 0.35f, 0f), 28f,
-                new Vector3(1.35f, 0.35f, 0f), -28f,
-                new Vector3(-1.15f, -1.45f, 0f), -36f,
-                new Vector3(1.15f, -1.45f, 0f), 36f,
                 new Vector3(-1.95f, 0.90f, 0f), new Vector3(1.95f, 0.90f, 0f),
                 new Vector3(-1.90f, -2.95f, 0f), new Vector3(1.90f, -2.95f, 0f)),
             new PoseLayoutSpec(
                 PoseId.StandingRestraint, "StandingRestraint",
                 new Vector3(0f, -0.35f, 0f),
-                new Vector3(-0.55f, 1.75f, 0f), 14f,
-                new Vector3(0.55f, 1.75f, 0f), -14f,
-                new Vector3(-0.42f, -1.95f, 0f), -4f,
-                new Vector3(0.42f, -1.95f, 0f), 4f,
                 new Vector3(-0.48f, 3.75f, 0f), new Vector3(0.48f, 3.75f, 0f),
                 new Vector3(-0.50f, -3.95f, 0f), new Vector3(0.50f, -3.95f, 0f)),
             new PoseLayoutSpec(
                 PoseId.FreeStanding, "FreeStanding",
                 new Vector3(0f, -0.35f, 0f),
-                new Vector3(-1.05f, 0.15f, 0f), -10f,
-                new Vector3(1.05f, 0.15f, 0f), 10f,
-                new Vector3(-0.46f, -1.95f, 0f), -5f,
-                new Vector3(0.46f, -1.95f, 0f), 5f,
                 new Vector3(-1.30f, -0.30f, 0f), new Vector3(1.30f, -0.30f, 0f),
                 new Vector3(-0.52f, -3.95f, 0f), new Vector3(0.52f, -3.95f, 0f))
         };
@@ -131,8 +95,9 @@ namespace BDSMGame.Editor
             public readonly Color Fill;
             public readonly Color Outline;
             public readonly bool IsCapsule;
+            public readonly Vector2 Pivot;
 
-            public SpriteSpec(string name, int width, int height, Color fill, Color outline, bool isCapsule)
+            public SpriteSpec(string name, int width, int height, Color fill, Color outline, bool isCapsule, Vector2? pivot = null)
             {
                 Name = name;
                 Width = width;
@@ -140,6 +105,7 @@ namespace BDSMGame.Editor
                 Fill = fill;
                 Outline = outline;
                 IsCapsule = isCapsule;
+                Pivot = pivot ?? new Vector2(0.5f, 0.5f);
             }
         }
 
@@ -176,7 +142,14 @@ namespace BDSMGame.Editor
             new SpriteSpec("ArmLeft", 52, 260, new Color(0.95f, 0.82f, 0.76f), new Color(0.35f, 0.24f, 0.22f), true),
             new SpriteSpec("ArmRight", 52, 260, new Color(0.95f, 0.82f, 0.76f), new Color(0.35f, 0.24f, 0.22f), true),
             new SpriteSpec("LegLeft", 76, 360, new Color(0.95f, 0.81f, 0.75f), new Color(0.35f, 0.24f, 0.22f), true),
-            new SpriteSpec("LegRight", 76, 360, new Color(0.95f, 0.81f, 0.75f), new Color(0.35f, 0.24f, 0.22f), true)
+            new SpriteSpec("LegRight", 76, 360, new Color(0.95f, 0.81f, 0.75f), new Color(0.35f, 0.24f, 0.22f), true),
+            new SpriteSpec("UpperArm", 44, 140, new Color(0.95f, 0.82f, 0.76f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.90f)),
+            new SpriteSpec("Forearm", 38, 132, new Color(0.95f, 0.83f, 0.77f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.90f)),
+            new SpriteSpec("Hand", 44, 46, new Color(0.96f, 0.84f, 0.78f), new Color(0.35f, 0.24f, 0.22f), false, new Vector2(0.5f, 0.85f)),
+            new SpriteSpec("Finger", 12, 34, new Color(0.96f, 0.84f, 0.78f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.88f)),
+            new SpriteSpec("Thigh", 74, 204, new Color(0.95f, 0.81f, 0.75f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.90f)),
+            new SpriteSpec("Shin", 58, 196, new Color(0.95f, 0.82f, 0.76f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.90f)),
+            new SpriteSpec("Foot", 48, 72, new Color(0.96f, 0.83f, 0.77f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.85f))
         };
 
         private static AudioSpec[] GetPlaceholderAudioSpecs() => new[]
@@ -318,6 +291,12 @@ namespace BDSMGame.Editor
                 importer.spritePixelsPerUnit = 100f;
                 importer.alphaIsTransparency = true;
                 importer.mipmapEnabled = false;
+                bool customPivot = Vector2.SqrMagnitude(spec.Pivot - new Vector2(0.5f, 0.5f)) > 1e-6f;
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                settings.spriteAlignment = customPivot ? (int)SpriteAlignment.Custom : (int)SpriteAlignment.Center;
+                settings.spritePivot = spec.Pivot;
+                importer.SetTextureSettings(settings);
                 importer.SaveAndReimport();
             }
         }
@@ -435,14 +414,14 @@ namespace BDSMGame.Editor
                 CreateChild(head, "MaskEdgeGrabAnchorL", new Vector3(-0.32f, -0.18f, 0f));
                 CreateChild(head, "MaskEdgeGrabAnchorR", new Vector3(0.32f, -0.18f, 0f));
 
-                CreatePart(torso, "ArmLeft", layout.ArmLeftPos, layout.ArmLeftRotZ, sprites["ArmLeft"], 8, BodyZone.ArmLeft, new Vector2(0.48f, 2.45f), false);
-                CreatePart(torso, "ArmRight", layout.ArmRightPos, layout.ArmRightRotZ, sprites["ArmRight"], 8, BodyZone.ArmRight, new Vector2(0.48f, 2.45f), false);
+                CreateArticulatedArm(torso, isLeft: true, layout.IkHandL, sprites);
+                CreateArticulatedArm(torso, isLeft: false, layout.IkHandR, sprites);
 
                 Transform crotch = CreatePart(pelvis, "Crotch", new Vector3(0f, -0.25f, 0f), 0f, sprites["Crotch"], 11, BodyZone.Crotch, new Vector2(1.05f, 0.85f), true);
                 CreateChild(crotch, "CrotchAnchor", new Vector3(0f, -0.08f, 0f));
 
-                CreatePart(pelvis, "LegLeft", layout.LegLeftPos, layout.LegLeftRotZ, sprites["LegLeft"], 7, BodyZone.LegLeft, new Vector2(0.70f, 3.45f), false);
-                CreatePart(pelvis, "LegRight", layout.LegRightPos, layout.LegRightRotZ, sprites["LegRight"], 7, BodyZone.LegRight, new Vector2(0.70f, 3.45f), false);
+                CreateArticulatedLeg(pelvis, isLeft: true, layout.IkFootL, sprites);
+                CreateArticulatedLeg(pelvis, isLeft: false, layout.IkFootR, sprites);
 
                 Transform ikAnchors = CreateChild(root.transform, "IkAnchors", Vector3.zero);
                 CreateChild(ikAnchors, "IkAnchor_HandL", layout.IkHandL);
@@ -542,6 +521,86 @@ namespace BDSMGame.Editor
         {
             Transform tr = CreateChild(parent, name, localPos);
             AttachHitbox(tr.gameObject, zone, size, circle);
+            return tr;
+        }
+
+        private static void CreateArticulatedArm(Transform torso, bool isLeft, Vector3 ikHandWorld, Dictionary<string, Sprite> sprites)
+        {
+            const float upperLen = 1.18f;
+            const float lowerLen = 1.12f;
+            string side = isLeft ? "L" : "R";
+            float sign = isLeft ? -1f : 1f;
+            BodyZone zone = isLeft ? BodyZone.ArmLeft : BodyZone.ArmRight;
+
+            Vector3 shoulderLocal = new Vector3(sign * 0.68f, 0.72f, 0f);
+            Transform upper = CreateSegmentPart(torso, "UpperArm" + side, shoulderLocal, sprites["UpperArm"], 8, zone, new Vector2(0.42f, 1.24f), new Vector2(0f, -0.58f));
+            Transform elbow = CreateChild(upper, "Elbow" + side, new Vector3(0f, -upperLen, 0f));
+            Transform forearm = CreateSegmentPart(elbow, "Forearm" + side, Vector3.zero, sprites["Forearm"], 9, zone, new Vector2(0.36f, 1.18f), new Vector2(0f, -0.55f));
+            Transform wrist = CreateChild(forearm, "Wrist" + side, new Vector3(0f, -lowerLen, 0f));
+            Transform hand = CreateSpriteOnly(wrist, "Hand" + side, Vector3.zero, sprites["Hand"], 22);
+
+            (string name, Vector3 pos, float rotZ, Vector3 scale)[] fingers =
+            {
+                ("Finger_Thumb",  new Vector3(-sign * 0.18f, -0.12f, 0f),  sign * 42f, new Vector3(0.95f, 0.80f, 1f)),
+                ("Finger_Index",  new Vector3(-sign * 0.13f, -0.34f, 0f),  sign * 10f, new Vector3(0.85f, 0.96f, 1f)),
+                ("Finger_Middle", new Vector3(-sign * 0.04f, -0.37f, 0f),  0f,         new Vector3(0.85f, 1.05f, 1f)),
+                ("Finger_Ring",   new Vector3( sign * 0.05f, -0.36f, 0f), -sign * 9f,  new Vector3(0.82f, 0.96f, 1f)),
+                ("Finger_Pinky",  new Vector3( sign * 0.14f, -0.31f, 0f), -sign * 18f, new Vector3(0.76f, 0.78f, 1f))
+            };
+            for (int i = 0; i < fingers.Length; i++)
+            {
+                Transform f = CreateSpriteOnly(hand, fingers[i].name, fingers[i].pos, sprites["Finger"], 23);
+                f.localRotation = Quaternion.Euler(0f, 0f, fingers[i].rotZ);
+                f.localScale = fingers[i].scale;
+            }
+
+            Vector2 targetLocal = torso.InverseTransformPoint(ikHandWorld);
+            if (BodyBoneDriver.SolveTwoBoneIK(shoulderLocal, targetLocal, upperLen, lowerLen, sign, out float upperDeg, out float elbowDeg))
+            {
+                upper.localRotation = Quaternion.Euler(0f, 0f, upperDeg + 90f);
+                elbow.localRotation = Quaternion.Euler(0f, 0f, elbowDeg);
+            }
+        }
+
+        private static void CreateArticulatedLeg(Transform pelvis, bool isLeft, Vector3 ikFootWorld, Dictionary<string, Sprite> sprites)
+        {
+            const float upperLen = 1.78f;
+            const float lowerLen = 1.72f;
+            string side = isLeft ? "L" : "R";
+            float sign = isLeft ? -1f : 1f;
+            BodyZone zone = isLeft ? BodyZone.LegLeft : BodyZone.LegRight;
+
+            Vector3 hipLocal = new Vector3(sign * 0.44f, -0.30f, 0f);
+            Transform thigh = CreateSegmentPart(pelvis, "Thigh" + side, hipLocal, sprites["Thigh"], 7, zone, new Vector2(0.68f, 1.84f), new Vector2(0f, -0.88f));
+            Transform knee = CreateChild(thigh, "Knee" + side, new Vector3(0f, -upperLen, 0f));
+            Transform shin = CreateSegmentPart(knee, "Shin" + side, Vector3.zero, sprites["Shin"], 7, zone, new Vector2(0.54f, 1.78f), new Vector2(0f, -0.85f));
+            Transform ankle = CreateChild(shin, "Ankle" + side, new Vector3(0f, -lowerLen, 0f));
+            CreateSpriteOnly(ankle, "Foot" + side, Vector3.zero, sprites["Foot"], 6);
+
+            Vector2 targetLocal = pelvis.InverseTransformPoint(ikFootWorld);
+            if (BodyBoneDriver.SolveTwoBoneIK(hipLocal, targetLocal, upperLen, lowerLen, -sign, out float thighDeg, out float kneeDeg))
+            {
+                thigh.localRotation = Quaternion.Euler(0f, 0f, thighDeg + 90f);
+                knee.localRotation = Quaternion.Euler(0f, 0f, kneeDeg);
+            }
+        }
+
+        private static Transform CreateSegmentPart(
+            Transform parent,
+            string name,
+            Vector3 localPos,
+            Sprite sprite,
+            int sortingOrder,
+            BodyZone zone,
+            Vector2 colliderSize,
+            Vector2 colliderOffset)
+        {
+            Transform tr = CreateSpriteOnly(parent, name, localPos, sprite, sortingOrder);
+            var col = tr.gameObject.AddComponent<BoxCollider2D>();
+            col.size = colliderSize;
+            col.offset = colliderOffset;
+            var hitbox = tr.gameObject.AddComponent<BodyZoneHitbox>();
+            hitbox.Zone = zone;
             return tr;
         }
 

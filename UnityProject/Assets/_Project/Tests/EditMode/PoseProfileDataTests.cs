@@ -181,7 +181,7 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(zones.Length, Is.EqualTo(Enum.GetValues(typeof(BodyZone)).Length));
 
             var renderers = prefab.GetComponentsInChildren<SpriteRenderer>(true);
-            Assert.That(renderers.Length, Is.EqualTo(12));
+            Assert.That(renderers.Length, Is.EqualTo(30));
             Assert.That(renderers.All(r => r.sprite != null), Is.True);
 
             var transformNames = prefab.GetComponentsInChildren<Transform>(true).Select(t => t.name).ToHashSet();

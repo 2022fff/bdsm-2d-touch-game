@@ -241,6 +241,191 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(driver.MaskEdgeGrabAnchorR, Is.Not.Null);
         }
 
+        [Test]
+        public void SolveTwoBoneIK_ReachesTargetAndClampsExtremeDistancesWithoutNaN()
+        {
+            Vector2 root = new Vector2(-0.68f, 1.87f);
+            Vector2 target = new Vector2(-0.32f, 2.72f);
+            const float upperLen = 1.18f;
+            const float lowerLen = 1.12f;
+
+            Assert.That(BodyBoneDriver.SolveTwoBoneIK(root, target, upperLen, lowerLen, -1f, out float upperNeg, out float elbowNeg), Is.True);
+            Assert.That(BodyBoneDriver.SolveTwoBoneIK(root, target, upperLen, lowerLen, 1f, out float upperPos, out float elbowPos), Is.True);
+
+            Vector2 endNeg = ReconstructEndEffector(root, upperLen, lowerLen, upperNeg, elbowNeg);
+            Vector2 endPos = ReconstructEndEffector(root, upperLen, lowerLen, upperPos, elbowPos);
+            Assert.That(Vector2.Distance(endNeg, target), Is.LessThanOrEqualTo(0.02f));
+            Assert.That(Vector2.Distance(endPos, target), Is.LessThanOrEqualTo(0.02f));
+            Assert.That(Mathf.Sign(elbowNeg), Is.Not.EqualTo(Mathf.Sign(elbowPos)));
+
+            // Zero-distance target (equal and unequal segment lengths)
+            Assert.That(BodyBoneDriver.SolveTwoBoneIK(root, root, 1.1f, 1.1f, 1f, out float uZero, out float eZero), Is.True);
+            Assert.That(float.IsNaN(uZero) || float.IsInfinity(uZero), Is.False);
+            Assert.That(float.IsNaN(eZero) || float.IsInfinity(eZero), Is.False);
+
+            // Closer than |upperLen - lowerLen|
+            Assert.That(BodyBoneDriver.SolveTwoBoneIK(Vector2.zero, new Vector2(0.15f, 0f), 1.5f, 0.8f, 1f, out float uClose, out float eClose), Is.True);
+            Assert.That(float.IsNaN(uClose) || float.IsInfinity(uClose), Is.False);
+            Assert.That(float.IsNaN(eClose) || float.IsInfinity(eClose), Is.False);
+
+            // Over-extended target beyond upperLen + lowerLen
+            Assert.That(BodyBoneDriver.SolveTwoBoneIK(root, root + new Vector2(8f, 6f), upperLen, lowerLen, -1f, out float uFar, out float eFar), Is.True);
+            Assert.That(float.IsNaN(uFar) || float.IsInfinity(uFar), Is.False);
+            Assert.That(float.IsNaN(eFar) || float.IsInfinity(eFar), Is.False);
+            Assert.That(Mathf.Abs(eFar), Is.LessThan(1f));
+        }
+
+        [Test]
+        public void StruggleVsUnconscious_FingersClenchAndClawDuringStruggle_AndRelaxOpenOnUnconscious()
+        {
+            var solver = new ProceduralMotionSolver();
+
+            var struggleSnap = MakeSnapshot(consciousness: ConsciousnessState.Struggling, breathingIntensity: 85f);
+            ProceduralMotionOutput freeMaskStruggle = solver.Evaluate(1.25f, new ProceduralMotionInput
+            {
+                Physiology = struggleSnap,
+                ArmsRestrained = false,
+                WearingMask = true,
+                MaskLocked = true
+            });
+            Assert.That(freeMaskStruggle.HasAnyNaN(), Is.False);
+            Assert.That(freeMaskStruggle.LeftFingerCurl, Is.GreaterThanOrEqualTo(0.75f));
+            Assert.That(freeMaskStruggle.RightFingerCurl, Is.GreaterThanOrEqualTo(0.75f));
+            Assert.That(Mathf.Abs(freeMaskStruggle.FingerClawFlutter), Is.GreaterThan(0f));
+            Assert.That(freeMaskStruggle.ElbowBendAmount, Is.GreaterThan(0.5f));
+
+            ProceduralMotionOutput boundStruggle = solver.Evaluate(1.25f, new ProceduralMotionInput
+            {
+                Physiology = struggleSnap,
+                ArmsRestrained = true,
+                WearingMask = true,
+                MaskLocked = true
+            });
+            Assert.That(boundStruggle.HasAnyNaN(), Is.False);
+            Assert.That(boundStruggle.LeftFingerCurl, Is.GreaterThanOrEqualTo(0.7f));
+            Assert.That(boundStruggle.RightFingerCurl, Is.GreaterThanOrEqualTo(0.7f));
+
+            ProceduralMotionOutput climaxOut = solver.Evaluate(0.8f, new ProceduralMotionInput
+            {
+                Physiology = MakeSnapshot(
+                    consciousness: ConsciousnessState.Gasping,
+                    arousalState: ArousalState.Climax,
+                    arousal: 100f,
+                    climaxIntensity: 0.9f),
+                ArmsRestrained = true
+            });
+            Assert.That(climaxOut.HasAnyNaN(), Is.False);
+            Assert.That(climaxOut.KneeBendAmount, Is.GreaterThan(0.25f));
+            Assert.That(climaxOut.LeftFingerCurl, Is.GreaterThan(0.5f));
+
+            ProceduralMotionOutput unconsciousOut = solver.Evaluate(2.0f, new ProceduralMotionInput
+            {
+                Physiology = MakeSnapshot(
+                    consciousness: ConsciousnessState.Unconscious,
+                    arousalState: ArousalState.Climax,
+                    climaxIntensity: 1f),
+                ArmsRestrained = false,
+                WearingMask = true
+            });
+            Assert.That(unconsciousOut.HasAnyNaN(), Is.False);
+            Assert.That(unconsciousOut.LeftFingerCurl, Is.LessThanOrEqualTo(0.12f));
+            Assert.That(unconsciousOut.RightFingerCurl, Is.LessThanOrEqualTo(0.12f));
+            Assert.That(unconsciousOut.FingerClawFlutter, Is.EqualTo(0f));
+            Assert.That(unconsciousOut.ElbowBendAmount, Is.InRange(0.2f, 0.4f));
+            Assert.That(unconsciousOut.KneeBendAmount, Is.InRange(0.2f, 0.4f));
+            Assert.That(unconsciousOut.LeftFingerCurl, Is.LessThan(freeMaskStruggle.LeftFingerCurl));
+        }
+
+        [Test]
+        public void AllFourPosePrefabs_ContainArticulatedElbowsKneesHandsAndFiveFingersPerHand()
+        {
+            string[] prefabPaths =
+            {
+                "Assets/_Project/Prefabs/Poses/Pose_XFrameRestraint.prefab",
+                "Assets/_Project/Prefabs/Poses/Pose_ChairSpread.prefab",
+                "Assets/_Project/Prefabs/Poses/Pose_StandingRestraint.prefab",
+                "Assets/_Project/Prefabs/Poses/Pose_FreeStanding.prefab"
+            };
+            string[] fingerNames =
+            {
+                "Finger_Thumb", "Finger_Index", "Finger_Middle", "Finger_Ring", "Finger_Pinky"
+            };
+
+            var solver = new ProceduralMotionSolver();
+            ProceduralMotionOutput struggleOut = solver.Evaluate(1.1f, new ProceduralMotionInput
+            {
+                Physiology = MakeSnapshot(
+                    consciousness: ConsciousnessState.Struggling,
+                    arousalState: ArousalState.Climax,
+                    climaxIntensity: 0.85f),
+                ArmsRestrained = false,
+                WearingMask = true,
+                MaskLocked = true
+            });
+            ProceduralMotionOutput unconsciousOut = solver.Evaluate(2.0f, new ProceduralMotionInput
+            {
+                Physiology = MakeSnapshot(consciousness: ConsciousnessState.Unconscious),
+                ArmsRestrained = false,
+                WearingMask = true
+            });
+
+            foreach (string path in prefabPaths)
+            {
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.That(prefab, Is.Not.Null, $"Missing prefab: {path}");
+
+                GameObject instance = Object.Instantiate(prefab);
+                try
+                {
+                    var driver = instance.GetComponent<BodyBoneDriver>();
+                    Assert.That(driver, Is.Not.Null, $"Missing BodyBoneDriver on {path}");
+                    driver.CaptureBindPose();
+
+                    Assert.That(driver.ElbowLeftBone, Is.Not.Null, $"Missing ElbowL on {path}");
+                    Assert.That(driver.ElbowRightBone, Is.Not.Null, $"Missing ElbowR on {path}");
+                    Assert.That(driver.KneeLeftBone, Is.Not.Null, $"Missing KneeL on {path}");
+                    Assert.That(driver.KneeRightBone, Is.Not.Null, $"Missing KneeR on {path}");
+                    Assert.That(driver.HandLeftBone, Is.Not.Null, $"Missing HandL on {path}");
+                    Assert.That(driver.HandRightBone, Is.Not.Null, $"Missing HandR on {path}");
+
+                    foreach (string fingerName in fingerNames)
+                    {
+                        Assert.That(driver.HandLeftBone.Find(fingerName), Is.Not.Null, $"Missing {fingerName} under HandL on {path}");
+                        Assert.That(driver.HandRightBone.Find(fingerName), Is.Not.Null, $"Missing {fingerName} under HandR on {path}");
+                    }
+
+                    driver.Apply(struggleOut, armsRestrained: false);
+                    Quaternion elbowLStruggle = driver.ElbowLeftBone.localRotation;
+                    Quaternion kneeLStruggle = driver.KneeLeftBone.localRotation;
+                    Quaternion indexLStruggle = driver.HandLeftBone.Find("Finger_Index").localRotation;
+
+                    // Idempotency: re-applying identical output produces zero drift
+                    driver.Apply(struggleOut, armsRestrained: false);
+                    Assert.That(driver.ElbowLeftBone.localRotation, Is.EqualTo(elbowLStruggle), $"ElbowL drifted on {path}");
+                    Assert.That(driver.KneeLeftBone.localRotation, Is.EqualTo(kneeLStruggle), $"KneeL drifted on {path}");
+                    Assert.That(driver.HandLeftBone.Find("Finger_Index").localRotation, Is.EqualTo(indexLStruggle), $"Finger_Index drifted on {path}");
+
+                    // Switching to Unconscious visibly relaxes elbows, knees, and fingers
+                    driver.Apply(unconsciousOut, armsRestrained: false);
+                    Assert.That(Quaternion.Angle(driver.ElbowLeftBone.localRotation, elbowLStruggle), Is.GreaterThan(1f), $"ElbowL should move between struggle and unconscious on {path}");
+                    Assert.That(Quaternion.Angle(driver.KneeLeftBone.localRotation, kneeLStruggle), Is.GreaterThan(0.5f), $"KneeL should move between struggle and unconscious on {path}");
+                    Assert.That(Quaternion.Angle(driver.HandLeftBone.Find("Finger_Index").localRotation, indexLStruggle), Is.GreaterThan(5f), $"Finger_Index should relax between struggle and unconscious on {path}");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(instance);
+                }
+            }
+        }
+
+        private static Vector2 ReconstructEndEffector(Vector2 root, float upperLen, float lowerLen, float upperDeg, float elbowLocalDeg)
+        {
+            float uRad = upperDeg * Mathf.Deg2Rad;
+            Vector2 elbow = root + new Vector2(Mathf.Cos(uRad), Mathf.Sin(uRad)) * upperLen;
+            float totalRad = (upperDeg + elbowLocalDeg) * Mathf.Deg2Rad;
+            return elbow + new Vector2(Mathf.Cos(totalRad), Mathf.Sin(totalRad)) * lowerLen;
+        }
+
         private static Transform CreateNode(Transform parent, string name, Vector3 pos, float rotZ = 0f)
         {
             var go = new GameObject(name);
