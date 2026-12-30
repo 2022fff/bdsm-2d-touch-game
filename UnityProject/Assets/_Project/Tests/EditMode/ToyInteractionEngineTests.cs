@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using System.Linq;
 using BDSMGame.Core.Equipment;
 using BDSMGame.Core.Physiology;
 using BDSMGame.Core.Residue;
 using BDSMGame.Core.Toys;
 using BDSMGame.Runtime.Character;
+using BDSMGame.Runtime.Equipment;
 using BDSMGame.Runtime.Toys;
 using NUnit.Framework;
 using UnityEngine;
@@ -372,6 +374,214 @@ namespace BDSMGame.Tests.EditMode
             engine.ComputeFrameStimulation(
                 0.2f, 0.4f, BodyZone.Crotch, Vector2.zero, false, false, false, out _, isManualInsertionDragActive: false);
             Assert.That(engine.ActiveInsertion.Depth01, Is.Not.EqualTo(0.85f).Within(0.01f));
+        }
+
+        [Test]
+        public void BreathCoverTool_LeftHoldOnFaceBlocksAirway_AndReleasesCleanly()
+        {
+            ToyItemData[] catalog = ToyItemData.CreateDefaultCatalog();
+            Assert.That(catalog.Length, Is.EqualTo(7));
+            foreach (ToyItemData item in catalog)
+            {
+                Track(item);
+            }
+
+            ToyItemData breathCover = catalog.FirstOrDefault(t => t.Category == ToyCategory.BreathCover);
+            Assert.That(breathCover, Is.Not.Null);
+            Assert.That(breathCover.ToyId, Is.EqualTo("breath_cover"));
+
+            var equip = new EquipmentStateManager();
+            var mask = new MaskSystemController(equip);
+            var engine = new ToyInteractionEngine(equip, mask);
+            engine.SelectActiveToy(breathCover);
+
+            // Holding on non-airway zone does NOT block airway
+            engine.ComputeFrameStimulation(0.1f, 0f, BodyZone.Torso, Vector2.zero, true, false, false, out _);
+            Assert.That(mask.DirectAirwayBlocked, Is.False);
+            Assert.That(engine.IsHoldingBreathCover, Is.False);
+
+            // Holding left button on Face blocks airway
+            engine.ComputeFrameStimulation(0.1f, 0.1f, BodyZone.Face, Vector2.zero, true, false, false, out _);
+            Assert.That(engine.IsHoldingBreathCover, Is.True);
+            Assert.That(mask.DirectAirwayBlocked, Is.True);
+            Assert.That(mask.ComputeAirflowCapacity(), Is.EqualTo(0f));
+
+            // Releasing restores airway cleanly
+            engine.ComputeFrameStimulation(0.1f, 0.2f, BodyZone.Face, Vector2.zero, false, false, false, out _);
+            Assert.That(engine.IsHoldingBreathCover, Is.False);
+            Assert.That(mask.DirectAirwayBlocked, Is.False);
+            Assert.That(mask.ComputeAirflowCapacity(), Is.GreaterThan(0f));
+
+            // Mouth and Neck also block airway
+            engine.ComputeFrameStimulation(0.1f, 0.3f, BodyZone.Mouth, Vector2.zero, true, false, false, out _);
+            Assert.That(mask.DirectAirwayBlocked, Is.True);
+            engine.ComputeFrameStimulation(0.1f, 0.4f, BodyZone.Neck, Vector2.zero, true, false, false, out _);
+            Assert.That(mask.DirectAirwayBlocked, Is.True);
+        }
+
+        [Test]
+        public void TowelWipeTool_DraggingOverZoneWipesBodyMaskAndSuitResidue()
+        {
+            ToyItemData[] catalog = ToyItemData.CreateDefaultCatalog();
+            foreach (ToyItemData item in catalog)
+            {
+                Track(item);
+            }
+
+            ToyItemData towel = catalog.FirstOrDefault(t => t.Category == ToyCategory.TowelWipe);
+            Assert.That(towel, Is.Not.Null);
+            Assert.That(towel.ToyId, Is.EqualTo("towel_wipe"));
+
+            var equip = new EquipmentStateManager();
+            var mask = new MaskSystemController(equip);
+            var residue = new ResidueManager();
+            var engine = new ToyInteractionEngine(equip, mask, residue);
+
+            var suit = MakeSuit(SuitMaterialType.Latex);
+            var hood = MakeMask(defaultPeephole: true);
+            equip.Equip(EquipSlot.BaseSuit, suit, animate: false);
+            mask.EquipMask(hood, animate: false);
+
+            residue.Accumulate(BodyZone.Face, ResidueKind.Sweat, 0.5f, equip, mask);
+            residue.Accumulate(BodyZone.Crotch, ResidueKind.LoveJuice, 0.6f, equip, mask);
+
+            float initialBodyFace = residue.GetResidue(ResidueTarget.Body, BodyZone.Face, ResidueKind.Sweat);
+            float initialMaskFace = residue.GetResidue(ResidueTarget.Mask, BodyZone.Face, ResidueKind.Sweat, hood.ItemId);
+            float initialBodyCrotch = residue.GetResidue(ResidueTarget.Body, BodyZone.Crotch, ResidueKind.LoveJuice);
+            float initialSuitCrotch = residue.GetResidue(ResidueTarget.Suit, BodyZone.Crotch, ResidueKind.LoveJuice, suit.ItemId);
+
+            engine.SelectActiveToy(towel);
+
+            // Pointer up does NOT wipe
+            engine.ComputeFrameStimulation(0.2f, 0f, BodyZone.Face, new Vector2(2f, 0f), false, false, false, out _);
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Face, ResidueKind.Sweat), Is.EqualTo(initialBodyFace));
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Face, ResidueKind.Sweat, hood.ItemId), Is.EqualTo(initialMaskFace));
+
+            // Dragging over Face wipes Body + Mask residue on Face (leaves Crotch Suit untouched)
+            float stimFace = engine.ComputeFrameStimulation(0.2f, 0.2f, BodyZone.Face, new Vector2(2f, 0f), true, false, false, out _);
+            float expectedWipe = 0.2f * (0.25f + 2f * 0.35f);
+            Assert.That(stimFace, Is.EqualTo(0f));
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Face, ResidueKind.Sweat), Is.EqualTo(initialBodyFace - expectedWipe).Within(0.001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Face, ResidueKind.Sweat, hood.ItemId), Is.EqualTo(initialMaskFace - expectedWipe).Within(0.001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Suit, BodyZone.Crotch, ResidueKind.LoveJuice, suit.ItemId), Is.EqualTo(initialSuitCrotch));
+
+            // Dragging over Crotch wipes Body + Suit residue on Crotch
+            engine.ComputeFrameStimulation(0.2f, 0.4f, BodyZone.Crotch, new Vector2(0f, 1f), true, false, false, out _);
+            float expectedCrotchWipe = 0.2f * (0.25f + 1f * 0.35f);
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Crotch, ResidueKind.LoveJuice), Is.EqualTo(initialBodyCrotch - expectedCrotchWipe).Within(0.001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Suit, BodyZone.Crotch, ResidueKind.LoveJuice, suit.ItemId), Is.EqualTo(initialSuitCrotch - expectedCrotchWipe).Within(0.001f));
+        }
+
+        [Test]
+        public void DirectOnCharacterDrag_ScrubsMaskHalfOff_ChestAndCrotchZippers_AndPinchesExternalTube()
+        {
+            var rigRoot = Track(new GameObject("DirectDragRig"));
+            var head = new GameObject("Head");
+            head.transform.SetParent(rigRoot.transform, false);
+            head.transform.position = new Vector3(0f, 2.9f, 0f);
+
+            var nostrilAnchor = new GameObject("NostrilAnchor");
+            nostrilAnchor.transform.SetParent(head.transform, false);
+            nostrilAnchor.transform.localPosition = new Vector3(0f, -0.06f, 0f);
+
+            var grabL = new GameObject("MaskEdgeGrabAnchorL");
+            grabL.transform.SetParent(head.transform, false);
+            grabL.transform.localPosition = new Vector3(-0.32f, -0.18f, 0f);
+
+            var grabR = new GameObject("MaskEdgeGrabAnchorR");
+            grabR.transform.SetParent(head.transform, false);
+            grabR.transform.localPosition = new Vector3(0.32f, -0.18f, 0f);
+
+            var nasalTubeGo = new GameObject("ExternalNasalTube");
+            nasalTubeGo.transform.SetParent(head.transform, false);
+            var nasalLr = nasalTubeGo.AddComponent<LineRenderer>();
+            nasalLr.useWorldSpace = true;
+
+            var maskOverlayGo = new GameObject("MaskOverlay");
+            maskOverlayGo.transform.SetParent(head.transform, false);
+            maskOverlayGo.AddComponent<SpriteRenderer>();
+
+            var torso = new GameObject("Torso");
+            torso.transform.SetParent(rigRoot.transform, false);
+            torso.transform.position = new Vector3(0f, 1.15f, 0f);
+            var chestAnchor = new GameObject("ChestAnchor");
+            chestAnchor.transform.SetParent(torso.transform, false);
+            chestAnchor.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+
+            var suitOverlayGo = new GameObject("SuitOverlay");
+            suitOverlayGo.transform.SetParent(rigRoot.transform, false);
+            suitOverlayGo.AddComponent<SpriteRenderer>();
+
+            var crotch = new GameObject("Crotch");
+            crotch.transform.SetParent(rigRoot.transform, false);
+            crotch.transform.position = new Vector3(0f, -0.60f, 0f);
+            var crotchAnchor = new GameObject("CrotchAnchor");
+            crotchAnchor.transform.SetParent(crotch.transform, false);
+            crotchAnchor.transform.localPosition = new Vector3(0f, -0.08f, 0f);
+
+            var garment = rigRoot.AddComponent<GarmentVisualController>();
+            garment.BindRig(rigRoot.transform);
+
+            var equip = new EquipmentStateManager();
+            var mask = new MaskSystemController(equip);
+            var engine = new ToyInteractionEngine(equip, mask);
+            var tool = rigRoot.AddComponent<ToyToolController>();
+            tool.ExternalTickDriven = true;
+            tool.Initialize(engine, garmentOverride: garment);
+
+            var suit = MakeSuit(SuitMaterialType.Latex);
+            var hood = MakeMask(defaultPeephole: true);
+            equip.Equip(EquipSlot.BaseSuit, suit, animate: false);
+            equip.SetSuitCrotchStyle(CrotchStyle.Zipper);
+            mask.SetInteriorNasal(MaskNasalAttachment.NasalBreathingTube, TubeRoutingMode.External);
+            mask.EquipMask(hood, animate: false);
+            garment.ApplyVisuals(0.016f, equip, mask, null);
+
+            // 1. External tube pinch
+            Vector2 tubePoint = nasalLr.GetPosition(nasalLr.positionCount / 2);
+            Assert.That(garment.IsPointNearExternalTube(tubePoint, 0.28f), Is.True);
+            Assert.That(tool.TryBeginDirectDrag(tubePoint), Is.EqualTo(DirectDragKind.ExternalTube));
+            Assert.That(tool.ActiveDirectDrag, Is.EqualTo(DirectDragKind.ExternalTube));
+            Assert.That(mask.DirectAirwayBlocked, Is.True);
+            Assert.That(garment.IsTubePinched, Is.True);
+
+            tool.UpdateDirectDrag(new Vector2(0.05f, 0.05f));
+            Assert.That(mask.DirectAirwayBlocked, Is.True);
+
+            tool.EndDirectDrag();
+            Assert.That(tool.ActiveDirectDrag, Is.EqualTo(DirectDragKind.None));
+            Assert.That(mask.DirectAirwayBlocked, Is.False);
+            Assert.That(garment.IsTubePinched, Is.False);
+
+            // 2. Mask rim vertical half-off drag (drag UP peels mask off 0 -> 1, activating mucus strand)
+            Vector2 maskRimPos = garment.GetMaskRimHandleWorldPos();
+            Assert.That(tool.TryBeginDirectDrag(maskRimPos), Is.EqualTo(DirectDragKind.MaskRim));
+            tool.UpdateDirectDrag(new Vector2(0f, 0.6f));
+            Assert.That(equip.GetSlot(EquipSlot.HoodMask).Progress, Is.GreaterThan(0.3f));
+            Assert.That(mask.IsMucusStrandActive, Is.True);
+            float heldMaskProgress = equip.GetSlot(EquipSlot.HoodMask).Progress;
+            tool.EndDirectDrag();
+            Assert.That(tool.ActiveDirectDrag, Is.EqualTo(DirectDragKind.None));
+            Assert.That(equip.GetSlot(EquipSlot.HoodMask).Progress, Is.EqualTo(heldMaskProgress).Within(0.001f));
+
+            // 3. Chest zipper vertical drag (drag DOWN opens 0 -> 1)
+            Vector2 chestPos = garment.GetChestZipperHandleWorldPos();
+            Assert.That(tool.TryBeginDirectDrag(chestPos), Is.EqualTo(DirectDragKind.ChestZipper));
+            tool.UpdateDirectDrag(new Vector2(0f, -0.7f));
+            Assert.That(equip.ChestZipperOpen, Is.GreaterThan(0.5f));
+            float heldChestZip = equip.ChestZipperOpen;
+            tool.EndDirectDrag();
+            Assert.That(equip.ChestZipperOpen, Is.EqualTo(heldChestZip).Within(0.001f));
+
+            // 4. Crotch zipper vertical drag (drag DOWN opens 0 -> 1; blocked when SeamlessSolid)
+            Vector2 crotchPos = garment.GetCrotchZipperHandleWorldPos();
+            Assert.That(tool.TryBeginDirectDrag(crotchPos), Is.EqualTo(DirectDragKind.CrotchZipper));
+            tool.UpdateDirectDrag(new Vector2(0f, -0.8f));
+            Assert.That(equip.CrotchZipperOpen, Is.GreaterThan(0.5f));
+            tool.EndDirectDrag();
+
+            equip.SetSuitCrotchStyle(CrotchStyle.SeamlessSolid);
+            Assert.That(tool.TryBeginDirectDrag(crotchPos), Is.EqualTo(DirectDragKind.None));
         }
     }
 }

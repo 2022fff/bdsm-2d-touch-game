@@ -20,6 +20,8 @@ namespace BDSMGame.Runtime.Equipment
         private static readonly int XRayAlphaId = Shader.PropertyToID("_XRayAlpha");
         private static readonly int ResidueAmountId = Shader.PropertyToID("_ResidueAmount");
         private static readonly int MaskEdgeStretchId = Shader.PropertyToID("_MaskEdgeStretch");
+        private static readonly Color DefaultTubeColor = new Color(0.76f, 0.83f, 0.89f, 0.9f);
+        private static readonly Color PinchedTubeColor = new Color(0.96f, 0.34f, 0.54f, 1f);
 
         [SerializeField] private SpriteRenderer suitRenderer;
         [SerializeField] private SpriteRenderer maskRenderer;
@@ -30,6 +32,10 @@ namespace BDSMGame.Runtime.Equipment
         [SerializeField] private SpriteRenderer limbWearRenderer;
         [SerializeField] private SpriteRenderer restraintsRenderer;
         [SerializeField] private Transform headBone;
+        [SerializeField] private Transform torsoBone;
+        [SerializeField] private Transform crotchBone;
+        [SerializeField] private Transform chestAnchor;
+        [SerializeField] private Transform crotchAnchor;
         [SerializeField] private Transform nasalTubeAnchor;
         [SerializeField] private Transform mouthTubeAnchor;
         [SerializeField] private LineRenderer externalNasalTubeRenderer;
@@ -45,6 +51,9 @@ namespace BDSMGame.Runtime.Equipment
         private Vector3 _prevHeadPos;
         private bool _hasPrevHeadPos;
         private float _tubeSwayOffset;
+        private bool _tubePinched;
+
+        public bool IsTubePinched => _tubePinched;
 
         public void SetUnderSuitBulge(Vector2 uvCenter, float amplitude)
         {
@@ -57,6 +66,67 @@ namespace BDSMGame.Runtime.Equipment
             _maskEdgeStretch = Mathf.Clamp01(stretch01);
         }
 
+        public void SetTubePinched(bool pinched)
+        {
+            _tubePinched = pinched;
+            ApplyTubePinchStyle(externalNasalTubeRenderer);
+            ApplyTubePinchStyle(externalMouthTubeRenderer);
+        }
+
+        public bool IsPointNearExternalTube(Vector2 worldPos, float maxDist = 0.25f)
+        {
+            float maxDistSq = maxDist * maxDist;
+            return IsPointNearLine(externalNasalTubeRenderer, worldPos, maxDistSq)
+                || IsPointNearLine(externalMouthTubeRenderer, worldPos, maxDistSq);
+        }
+
+        public Vector2 GetMaskRimHandleWorldPos()
+        {
+            if (headBone != null)
+            {
+                return (Vector2)headBone.TransformPoint(new Vector3(0f, 0.46f, 0f));
+            }
+            if (maskRenderer != null)
+            {
+                return (Vector2)(maskRenderer.transform.position + new Vector3(0f, 0.44f, 0f));
+            }
+            return (Vector2)(transform.position + new Vector3(0f, 3.3f, 0f));
+        }
+
+        public Vector2 GetChestZipperHandleWorldPos()
+        {
+            if (chestAnchor != null)
+            {
+                return (Vector2)chestAnchor.position;
+            }
+            if (torsoBone != null)
+            {
+                return (Vector2)torsoBone.TransformPoint(new Vector3(0f, 0.22f, 0f));
+            }
+            if (suitRenderer != null)
+            {
+                return (Vector2)(suitRenderer.transform.position + new Vector3(0f, 0.79f, 0f));
+            }
+            return (Vector2)(transform.position + new Vector3(0f, 1.2f, 0f));
+        }
+
+        public Vector2 GetCrotchZipperHandleWorldPos()
+        {
+            if (crotchAnchor != null)
+            {
+                return (Vector2)crotchAnchor.position;
+            }
+            if (crotchBone != null)
+            {
+                return (Vector2)crotchBone.TransformPoint(new Vector3(0f, -0.08f, 0f));
+            }
+            if (suitRenderer != null)
+            {
+                return (Vector2)(suitRenderer.transform.position + new Vector3(0f, -1.26f, 0f));
+            }
+            return (Vector2)(transform.position + new Vector3(0f, -0.6f, 0f));
+        }
+
         public void BindRig(Transform poseRoot)
         {
             if (poseRoot == null)
@@ -65,6 +135,10 @@ namespace BDSMGame.Runtime.Equipment
             }
 
             headBone = null;
+            torsoBone = null;
+            crotchBone = null;
+            chestAnchor = null;
+            crotchAnchor = null;
             nasalTubeAnchor = null;
             mouthTubeAnchor = null;
             suitRenderer = null;
@@ -84,6 +158,10 @@ namespace BDSMGame.Runtime.Equipment
             {
                 string n = all[i].name;
                 if (n == "Head") headBone = all[i];
+                else if (n == "Torso") torsoBone = all[i];
+                else if (n == "Crotch") crotchBone = all[i];
+                else if (n == "ChestAnchor") chestAnchor = all[i];
+                else if (n == "CrotchAnchor") crotchAnchor = all[i];
                 else if (n == "NostrilAnchor") nasalTubeAnchor = all[i];
                 else if (n == "MouthAnchor") mouthTubeAnchor = all[i];
                 else if (n == "SuitOverlay") suitRenderer = all[i].GetComponent<SpriteRenderer>();
@@ -327,6 +405,10 @@ namespace BDSMGame.Runtime.Equipment
             Vector3 p0 = anchor.position;
             Vector3 p2 = p0 + new Vector3(sideSign * 0.22f + _tubeSwayOffset, -tubeLength, 0f);
             Vector3 p1 = Vector3.Lerp(p0, p2, 0.5f) + new Vector3(sideSign * 0.14f + _tubeSwayOffset * 0.6f, -tubeLength * 0.2f, 0f);
+            if (_tubePinched)
+            {
+                p1 += new Vector3(-sideSign * 0.08f, 0.05f, 0f);
+            }
 
             for (int i = 0; i < count; i++)
             {
@@ -335,6 +417,62 @@ namespace BDSMGame.Runtime.Equipment
                 Vector3 pos = (u * u) * p0 + (2f * u * t) * p1 + (t * t) * p2;
                 line.SetPosition(i, pos);
             }
+
+            ApplyTubePinchStyle(line);
+        }
+
+        private void ApplyTubePinchStyle(LineRenderer line)
+        {
+            if (line == null)
+            {
+                return;
+            }
+
+            Color col = _tubePinched ? PinchedTubeColor : DefaultTubeColor;
+            line.startColor = col;
+            line.endColor = col;
+            line.widthMultiplier = _tubePinched ? 0.65f : 1f;
+        }
+
+        private static bool IsPointNearLine(LineRenderer line, Vector2 worldPos, float maxDistSq)
+        {
+            if (line == null || !line.enabled || line.positionCount < 2)
+            {
+                return false;
+            }
+
+            int count = line.positionCount;
+            Vector2 prev = GetWorldLinePoint(line, 0);
+            for (int i = 1; i < count; i++)
+            {
+                Vector2 curr = GetWorldLinePoint(line, i);
+                if (DistanceSqPointToSegment(worldPos, prev, curr) <= maxDistSq)
+                {
+                    return true;
+                }
+                prev = curr;
+            }
+            return false;
+        }
+
+        private static Vector2 GetWorldLinePoint(LineRenderer line, int index)
+        {
+            Vector3 p = line.GetPosition(index);
+            return line.useWorldSpace ? (Vector2)p : (Vector2)line.transform.TransformPoint(p);
+        }
+
+        private static float DistanceSqPointToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq <= 1e-6f)
+            {
+                return (p - a).sqrMagnitude;
+            }
+
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+            Vector2 proj = a + ab * t;
+            return (p - proj).sqrMagnitude;
         }
 
         private static void GetMaterialDefaults(SuitMaterialType type, out float sheer, out float wetDarken)

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using BDSMGame.Core.Equipment;
 using BDSMGame.Core.Physiology;
 using BDSMGame.Core.Toys;
 using BDSMGame.Runtime.Audio;
@@ -33,7 +35,8 @@ namespace BDSMGame.Runtime.Toys
         private float _pendingImpactStimulus;
         private Vector3 _insertionVisualRestLocalPos;
         private bool _hasInsertionRestPos;
-        private bool _rightBreathHoldActive;
+
+        public event Action<string> OnBlockedActionToast;
 
         public ToyInteractionEngine Engine => _engine;
         public BodyZone? HoveredZone { get; private set; }
@@ -47,12 +50,8 @@ namespace BDSMGame.Runtime.Toys
         public bool IsTouchingGarmentWhileDragging { get; private set; }
         public BodyZone? ActivePinchZone => _activePinchHitbox != null ? (BodyZone?)_activePinchHitbox.Zone : null;
         public float BlindStartlePulse { get; private set; }
-        public bool IsRightHoldBreathCoverActive =>
-            _rightBreathHoldActive
-            || (_engine?.ActiveToy != null
-                && _engine.ActiveToy.Category == ToyCategory.BareHand
-                && HoveredZone.HasValue
-                && IsAirwayZone(HoveredZone.Value));
+        public DirectDragKind ActiveDirectDrag { get; private set; }
+        public DirectDragKind HoveredDirectDragKind { get; private set; }
 
         public void Initialize(
             ToyInteractionEngine engine,
@@ -147,6 +146,132 @@ namespace BDSMGame.Runtime.Toys
             TickInput(Time.deltaTime, Time.time);
         }
 
+        public DirectDragKind ProbeDirectDragTarget(Vector2 worldPos)
+        {
+            if (garmentVisuals == null || _engine == null)
+            {
+                return DirectDragKind.None;
+            }
+
+            if (garmentVisuals.IsPointNearExternalTube(worldPos, 0.28f))
+            {
+                return DirectDragKind.ExternalTube;
+            }
+
+            EquipmentStateManager equip = _engine.Equipment;
+            if (equip == null)
+            {
+                return DirectDragKind.None;
+            }
+
+            if (equip.IsSlotEquipped(EquipSlot.HoodMask)
+                && Vector2.Distance(worldPos, garmentVisuals.GetMaskRimHandleWorldPos()) <= 0.35f)
+            {
+                return DirectDragKind.MaskRim;
+            }
+
+            if (equip.IsSlotEquipped(EquipSlot.BaseSuit))
+            {
+                if (Vector2.Distance(worldPos, garmentVisuals.GetChestZipperHandleWorldPos()) <= 0.32f)
+                {
+                    return DirectDragKind.ChestZipper;
+                }
+
+                if (equip.ActiveCrotchStyle == CrotchStyle.Zipper
+                    && Vector2.Distance(worldPos, garmentVisuals.GetCrotchZipperHandleWorldPos()) <= 0.32f)
+                {
+                    return DirectDragKind.CrotchZipper;
+                }
+            }
+
+            return DirectDragKind.None;
+        }
+
+        public DirectDragKind TryBeginDirectDrag(Vector2 worldPos)
+        {
+            DirectDragKind kind = ProbeDirectDragTarget(worldPos);
+            ActiveDirectDrag = kind;
+            if (kind == DirectDragKind.ExternalTube)
+            {
+                _engine?.Mask?.SetDirectAirwayBlocked(true);
+                garmentVisuals?.SetTubePinched(true);
+            }
+            return kind;
+        }
+
+        public void UpdateDirectDrag(Vector2 worldDelta)
+        {
+            if (_engine == null || ActiveDirectDrag == DirectDragKind.None)
+            {
+                return;
+            }
+
+            EquipmentStateManager equip = _engine.Equipment;
+            switch (ActiveDirectDrag)
+            {
+                case DirectDragKind.MaskRim:
+                    if (equip != null)
+                    {
+                        float current = equip.GetSlot(EquipSlot.HoodMask).Progress;
+                        equip.SetDragProgress(EquipSlot.HoodMask, current + worldDelta.y * 0.65f);
+                    }
+                    break;
+                case DirectDragKind.ChestZipper:
+                    if (equip != null)
+                    {
+                        equip.SetChestZipper(equip.ChestZipperOpen - worldDelta.y * 0.85f, immediate: true);
+                    }
+                    break;
+                case DirectDragKind.CrotchZipper:
+                    if (equip != null)
+                    {
+                        equip.SetCrotchZipper(equip.CrotchZipperOpen - worldDelta.y * 0.85f, immediate: true);
+                    }
+                    break;
+                case DirectDragKind.ExternalTube:
+                    _engine.Mask?.SetDirectAirwayBlocked(true);
+                    garmentVisuals?.SetTubePinched(true);
+                    break;
+            }
+        }
+
+        public void EndDirectDrag()
+        {
+            if (ActiveDirectDrag == DirectDragKind.ExternalTube)
+            {
+                _engine?.Mask?.SetDirectAirwayBlocked(false);
+                garmentVisuals?.SetTubePinched(false);
+            }
+            ActiveDirectDrag = DirectDragKind.None;
+        }
+
+        public bool TryDirectInsertionClick(BodyZone zone)
+        {
+            if (_engine?.ActiveToy == null
+                || _engine.ActiveToy.Category != ToyCategory.InsertionPiston
+                || (zone != BodyZone.Crotch && zone != BodyZone.Mouth))
+            {
+                return false;
+            }
+
+            if (_engine.ActiveInsertion.IsActive && _engine.ActiveInsertion.TargetZone == zone)
+            {
+                return true;
+            }
+
+            if (_engine.TryStartInsertion(zone, _engine.ActiveToy))
+            {
+                return true;
+            }
+
+            string reason = ToyInteractionEngine.GetBlockedInsertionMessage(zone);
+            if (!string.IsNullOrEmpty(reason))
+            {
+                OnBlockedActionToast?.Invoke(reason);
+            }
+            return false;
+        }
+
         public void TickInput(float dt, float time)
         {
             if (_engine == null)
@@ -159,17 +284,18 @@ namespace BDSMGame.Runtime.Toys
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
 
             BodyZoneHitbox hoveredHitbox = null;
+            Vector2 worldPos = _lastWorldPos;
             Vector2 worldDelta = Vector2.zero;
             Vector2 cursorVelocity = Vector2.zero;
             bool leftDown = false;
             bool leftPressed = false;
-            bool rightDown = false;
+            bool hasLiveMouse = mouse != null && cam != null;
 
-            if (mouse != null && cam != null)
+            if (hasLiveMouse)
             {
                 Vector2 screenPos = mouse.position.ReadValue();
                 Vector3 worldPos3 = cam.ScreenToWorldPoint(new Vector3(screenPos.x, screenPos.y, -cam.transform.position.z));
-                Vector2 worldPos = new Vector2(worldPos3.x, worldPos3.y);
+                worldPos = new Vector2(worldPos3.x, worldPos3.y);
 
                 if (_hasLastWorldPos && dt > 0.0001f)
                 {
@@ -183,7 +309,6 @@ namespace BDSMGame.Runtime.Toys
                 {
                     leftDown = mouse.leftButton.isPressed;
                     leftPressed = mouse.leftButton.wasPressedThisFrame;
-                    rightDown = mouse.rightButton.isPressed;
 
                     Collider2D[] hits = Physics2D.OverlapPointAll(worldPos);
                     hoveredHitbox = SelectHighestPriorityHitbox(hits);
@@ -198,11 +323,49 @@ namespace BDSMGame.Runtime.Toys
             ToyItemData activeToy = _engine.ActiveToy;
             bool isBareHand = activeToy != null && activeToy.Category == ToyCategory.BareHand;
 
-            UpdatePinchWarp(dt, isBareHand && leftDown, hoveredHitbox, worldDelta);
+            if (hasLiveMouse)
+            {
+                if (!pointerOverUi && isBareHand)
+                {
+                    HoveredDirectDragKind = ActiveDirectDrag != DirectDragKind.None
+                        ? ActiveDirectDrag
+                        : ProbeDirectDragTarget(worldPos);
 
-            bool rightBreathHold = isBareHand && rightDown && HoveredZone.HasValue && IsAirwayZone(HoveredZone.Value);
-            _rightBreathHoldActive = rightBreathHold;
-            bool isHoldingBreathCover = BreathCoverToggled || rightBreathHold;
+                    if (leftPressed)
+                    {
+                        TryBeginDirectDrag(worldPos);
+                    }
+                    else if (leftDown && ActiveDirectDrag != DirectDragKind.None)
+                    {
+                        UpdateDirectDrag(worldDelta);
+                    }
+                    else if (!leftDown && ActiveDirectDrag != DirectDragKind.None)
+                    {
+                        EndDirectDrag();
+                    }
+                }
+                else
+                {
+                    HoveredDirectDragKind = DirectDragKind.None;
+                    if (ActiveDirectDrag != DirectDragKind.None)
+                    {
+                        EndDirectDrag();
+                    }
+                }
+            }
+            else if (!isBareHand && ActiveDirectDrag != DirectDragKind.None)
+            {
+                EndDirectDrag();
+            }
+
+            UpdatePinchWarp(dt, isBareHand && leftDown && ActiveDirectDrag == DirectDragKind.None, hoveredHitbox, worldDelta);
+
+            bool isBreathCoverHold = activeToy != null
+                && activeToy.Category == ToyCategory.BreathCover
+                && leftDown
+                && HoveredZone.HasValue
+                && ToyInteractionEngine.IsAirwayZone(HoveredZone.Value);
+            bool isHoldingBreathCover = BreathCoverToggled || isBreathCoverHold || ActiveDirectDrag == DirectDragKind.ExternalTube;
 
             bool isPresentingNearEyes = !pointerOverUi
                 && HoveredZone.HasValue
@@ -223,10 +386,7 @@ namespace BDSMGame.Runtime.Toys
                     if (leftPressed && HoveredZone.HasValue
                         && (HoveredZone.Value == BodyZone.Crotch || HoveredZone.Value == BodyZone.Mouth))
                     {
-                        if (!_engine.ActiveInsertion.IsActive || _engine.ActiveInsertion.TargetZone != HoveredZone.Value)
-                        {
-                            _engine.TryStartInsertion(HoveredZone.Value, activeToy);
-                        }
+                        TryDirectInsertionClick(HoveredZone.Value);
                     }
 
                     if (leftDown && _engine.ActiveInsertion.IsActive)
@@ -246,7 +406,7 @@ namespace BDSMGame.Runtime.Toys
                 time,
                 HoveredZone,
                 cursorVelocity,
-                leftDown,
+                leftDown && ActiveDirectDrag == DirectDragKind.None,
                 isHoldingBreathCover,
                 isPresentingNearEyes,
                 out float eyeAnticipation,
@@ -336,11 +496,6 @@ namespace BDSMGame.Runtime.Toys
                 default:
                     return 0;
             }
-        }
-
-        private static bool IsAirwayZone(BodyZone zone)
-        {
-            return zone == BodyZone.Face || zone == BodyZone.Mouth || zone == BodyZone.Neck;
         }
 
         private void HandleImpactTriggered(BodyZone zone, float whipMarkIntensity)

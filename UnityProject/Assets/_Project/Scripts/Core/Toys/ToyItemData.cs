@@ -39,7 +39,9 @@ namespace BDSMGame.Core.Toys
                 CreateRuntime("vibe_wand", "Handheld Vibe", ToyCategory.HandheldVibe, baseStimRate: 14f, intimidation: 0.65f, whipMark: 0f),
                 CreateRuntime("rotor_mini", "Attachable Rotor", ToyCategory.AttachableRotor, baseStimRate: 10f, intimidation: 0.5f, whipMark: 0f),
                 CreateRuntime("whip_crop", "Riding Crop", ToyCategory.Impact, baseStimRate: 18f, intimidation: 0.85f, whipMark: 0.55f),
-                CreateRuntime("dildo_piston", "Insertion Piston", ToyCategory.InsertionPiston, baseStimRate: 16f, intimidation: 0.8f, whipMark: 0f)
+                CreateRuntime("dildo_piston", "Insertion Piston", ToyCategory.InsertionPiston, baseStimRate: 16f, intimidation: 0.8f, whipMark: 0f),
+                CreateRuntime("breath_cover", "口鼻塞ぎ", ToyCategory.BreathCover, baseStimRate: 0f, intimidation: 0.7f, whipMark: 0f),
+                CreateRuntime("towel_wipe", "タオル拭き取り", ToyCategory.TowelWipe, baseStimRate: 0f, intimidation: 0f, whipMark: 0f)
             };
         }
     }

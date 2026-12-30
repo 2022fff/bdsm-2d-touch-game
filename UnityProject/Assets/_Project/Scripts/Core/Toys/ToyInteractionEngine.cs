@@ -24,6 +24,8 @@ namespace BDSMGame.Core.Toys
         public event Action<BodyZone> OnBlindStartle;
 
         public ToyItemData ActiveToy { get; private set; }
+        public EquipmentStateManager Equipment => _equipment;
+        public MaskSystemController Mask => _mask;
 
         public float HandheldIntensity
         {
@@ -81,10 +83,17 @@ namespace BDSMGame.Core.Toys
         {
             float safeDt = dt > 0f ? dt : 0f;
 
-            if (isHoldingBreathCover != IsHoldingBreathCover)
+            bool breathCoverToolHeld = ActiveToy != null
+                && ActiveToy.Category == ToyCategory.BreathCover
+                && pointerDown
+                && hoveredZone.HasValue
+                && IsAirwayZone(hoveredZone.Value);
+            bool effectiveBreathCover = isHoldingBreathCover || breathCoverToolHeld;
+
+            if (effectiveBreathCover != IsHoldingBreathCover)
             {
-                IsHoldingBreathCover = isHoldingBreathCover;
-                _mask.SetDirectAirwayBlocked(isHoldingBreathCover);
+                IsHoldingBreathCover = effectiveBreathCover;
+                _mask.SetDirectAirwayBlocked(effectiveBreathCover);
             }
 
             eyeAnticipationLevel = 0f;
@@ -131,6 +140,10 @@ namespace BDSMGame.Core.Toys
                         * EvaluatePattern(HandheldPattern, time)
                         * exposureMult
                         * zoneSens;
+                }
+                else if (ActiveToy.Category == ToyCategory.TowelWipe && _residue != null && safeDt > 0f)
+                {
+                    WipeHoveredZoneResidue(hoveredZone.Value, safeDt * (0.25f + cursorVelocity.magnitude * 0.35f));
                 }
             }
 
@@ -387,6 +400,50 @@ namespace BDSMGame.Core.Toys
                 case ExposureLevel.ZentaiCovered: return 0.8f;
                 case ExposureLevel.LatexCovered: return 0.72f;
                 default: return 1f;
+            }
+        }
+
+        public static bool IsAirwayZone(BodyZone zone)
+        {
+            return zone == BodyZone.Face
+                || zone == BodyZone.Mouth
+                || zone == BodyZone.Neck
+                || zone == BodyZone.Head
+                || zone == BodyZone.Eyes;
+        }
+
+        public static string GetBlockedInsertionMessage(BodyZone zone)
+        {
+            if (zone == BodyZone.Crotch)
+            {
+                return "股間ジッパーを開くか、スーツを半脱ぎ／脱衣してください";
+            }
+            if (zone == BodyZone.Mouth)
+            {
+                return "口元を開くか、口枷・インナーを外してください";
+            }
+            return string.Empty;
+        }
+
+        private void WipeHoveredZoneResidue(BodyZone zone, float wipeAmount)
+        {
+            _residue.WipeZone(ResidueTarget.Body, zone, wipeAmount);
+
+            if (IsAirwayZone(zone))
+            {
+                var hoodSlot = _equipment.GetSlot(EquipSlot.HoodMask);
+                if (hoodSlot.IsEquipped && hoodSlot.Progress < 0.99f)
+                {
+                    string maskId = _mask.ActiveMask != null ? _mask.ActiveMask.ItemId : hoodSlot.Item.ItemId;
+                    _residue.WipeZone(ResidueTarget.Mask, zone, wipeAmount, maskId);
+                }
+                return;
+            }
+
+            var suitSlot = _equipment.GetSlot(EquipSlot.BaseSuit);
+            if (suitSlot.IsEquipped && suitSlot.Progress < 0.99f)
+            {
+                _residue.WipeZone(ResidueTarget.Suit, zone, wipeAmount, suitSlot.Item.ItemId);
             }
         }
 

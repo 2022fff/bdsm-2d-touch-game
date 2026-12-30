@@ -518,6 +518,9 @@ namespace BDSMGame.Runtime.UI
             RectTransform toyRow2 = CreateRow(content, 28f);
             _toyBtns[ToyCategory.Impact] = AddButton(toyRow2, "鞭・衝撃", () => SelectToyCategory(ToyCategory.Impact));
             _toyBtns[ToyCategory.InsertionPiston] = AddButton(toyRow2, "挿入ピストン", () => SelectToyCategory(ToyCategory.InsertionPiston));
+            RectTransform toyRow3 = CreateRow(content, 28f);
+            _toyBtns[ToyCategory.BreathCover] = AddButton(toyRow3, "口鼻塞ぎ", () => SelectToyCategory(ToyCategory.BreathCover));
+            _toyBtns[ToyCategory.TowelWipe] = AddButton(toyRow3, "タオル拭き", () => SelectToyCategory(ToyCategory.TowelWipe));
 
             AddSlider(content, "振動強度", 0f, 1f, 0.7f, v => { if (_bootstrap?.Toys != null) _bootstrap.Toys.HandheldIntensity = v; });
 
@@ -588,9 +591,9 @@ namespace BDSMGame.Runtime.UI
 
         private void BuildBottomRightHint(RectTransform parent)
         {
-            RectTransform hint = CreatePanel(parent, "ControlHint", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-590f, 6f), new Vector2(-8f, 36f), HintBg);
+            RectTransform hint = CreatePanel(parent, "ControlHint", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-690f, 6f), new Vector2(-8f, 36f), HintBg);
             hint.GetComponent<Image>().raycastTarget = false;
-            CreateText(hint, "左ドラッグ: 操作 / ホイール: ズーム / 中ドラッグ: 視点移動 / Tab: UI切替", 14f, TextAlignmentOptions.MidlineRight);
+            CreateText(hint, "左ドラッグ: 操作・直接着脱 / ホイール: ズーム / 右・中ドラッグ: 視点移動 / Tab: UI切替", 14f, TextAlignmentOptions.MidlineRight);
         }
 
         private void BuildSubtitleBanner(RectTransform parent)
@@ -613,7 +616,7 @@ namespace BDSMGame.Runtime.UI
 
         private void BuildToolCursorBadge(RectTransform parent)
         {
-            RectTransform badge = CreatePanel(parent, "ToolCursorBadge", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -28f), new Vector2(128f, 0f), new Color(0.08f, 0.06f, 0.11f, 0.88f));
+            RectTransform badge = CreatePanel(parent, "ToolCursorBadge", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -28f), new Vector2(168f, 0f), new Color(0.08f, 0.06f, 0.11f, 0.88f));
             badge.pivot = new Vector2(0f, 1f);
             badge.GetComponent<Image>().raycastTarget = false;
             _toolCursorBadge = badge.gameObject;
@@ -646,7 +649,14 @@ namespace BDSMGame.Runtime.UI
             if (_toolCursorText != null)
             {
                 ToyCategory cat = _bootstrap?.Toys?.ActiveToy != null ? _bootstrap.Toys.ActiveToy.Category : ToyCategory.BareHand;
-                _toolCursorText.text = FormatToolBadge(cat);
+                DirectDragKind dragKind = _bootstrap?.ToyTool != null
+                    ? (_bootstrap.ToyTool.ActiveDirectDrag != DirectDragKind.None
+                        ? _bootstrap.ToyTool.ActiveDirectDrag
+                        : _bootstrap.ToyTool.HoveredDirectDragKind)
+                    : DirectDragKind.None;
+                _toolCursorText.text = cat == ToyCategory.BareHand && dragKind != DirectDragKind.None
+                    ? FormatDirectDragBadge(dragKind)
+                    : FormatToolBadge(cat);
             }
 
             if (!_toolCursorBadge.activeSelf) _toolCursorBadge.SetActive(true);
@@ -914,6 +924,20 @@ namespace BDSMGame.Runtime.UI
                 case ToyCategory.AttachableRotor: return "[ローター]";
                 case ToyCategory.Impact: return "[鞭・衝撃]";
                 case ToyCategory.InsertionPiston: return "[挿入ピストン]";
+                case ToyCategory.BreathCover: return "[口鼻塞ぎ]";
+                case ToyCategory.TowelWipe: return "[タオル]";
+                default: return "[素手]";
+            }
+        }
+
+        private static string FormatDirectDragBadge(DirectDragKind kind)
+        {
+            switch (kind)
+            {
+                case DirectDragKind.MaskRim: return "[マスク縁ドラッグ]";
+                case DirectDragKind.ChestZipper: return "[胸ジッパー]";
+                case DirectDragKind.CrotchZipper: return "[股間ジッパー]";
+                case DirectDragKind.ExternalTube: return "[チューブつまみ]";
                 default: return "[素手]";
             }
         }
@@ -997,13 +1021,10 @@ namespace BDSMGame.Runtime.UI
                 return;
             }
 
-            if (zone == BodyZone.Crotch)
+            string msg = ToyInteractionEngine.GetBlockedInsertionMessage(zone);
+            if (!string.IsNullOrEmpty(msg))
             {
-                ShowToast("股間ジッパーを開くか、スーツを半脱ぎ／脱衣してください");
-            }
-            else if (zone == BodyZone.Mouth)
-            {
-                ShowToast("口元を開くか、口枷・インナーを外してください");
+                ShowToast(msg);
             }
         }
 

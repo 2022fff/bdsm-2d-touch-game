@@ -9,7 +9,18 @@ namespace BDSMGame.Core.Toys
         HandheldVibe,
         AttachableRotor,
         Impact,
-        InsertionPiston
+        InsertionPiston,
+        BreathCover,
+        TowelWipe
+    }
+
+    public enum DirectDragKind
+    {
+        None,
+        MaskRim,
+        ChestZipper,
+        CrotchZipper,
+        ExternalTube
     }
 
     public enum VibePattern

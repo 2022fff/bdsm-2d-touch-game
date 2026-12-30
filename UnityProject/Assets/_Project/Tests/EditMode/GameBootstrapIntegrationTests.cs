@@ -816,5 +816,62 @@ namespace BDSMGame.Tests.EditMode
             }
             Assert.That(playedSfx, Contains.Item("chain_creak"), "Restrained struggling should trigger chain_creak SFX.");
         }
+
+        [Test]
+        public void BlockedDirectCanvasInsertion_FiresJapaneseToastViaBootstrap()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+            Assert.That(bootstrap.CameraRig.SuppressRightDragPan, Is.Null);
+
+            ToyItemData piston = bootstrap.GetDefaultToy(ToyCategory.InsertionPiston);
+            Assert.That(piston, Is.Not.Null);
+            bootstrap.Toys.SelectActiveToy(piston);
+
+            OutfitItemData suit = bootstrap.GetDefaultOutfit(EquipSlot.BaseSuit);
+            bootstrap.Equipment.Equip(EquipSlot.BaseSuit, suit, animate: false);
+            bootstrap.Equipment.SetSuitCrotchStyle(CrotchStyle.SeamlessSolid);
+
+            Assert.That(bootstrap.ToyTool.TryDirectInsertionClick(BodyZone.Crotch), Is.False);
+            Assert.That(bootstrap.Hud.IsToastVisible, Is.True);
+            Assert.That(bootstrap.Hud.LastToastMessage, Is.EqualTo("股間ジッパーを開くか、スーツを半脱ぎ／脱衣してください"));
+
+            MaskItemData openableMask = bootstrap.MaskCatalog.First(m => m.DefaultMouthApertureMode == MouthApertureMode.Openable);
+            bootstrap.MaskSystem.EquipMask(openableMask, animate: false);
+            bootstrap.MaskSystem.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, TubeRoutingMode.InternalOnly);
+
+            Assert.That(bootstrap.ToyTool.TryDirectInsertionClick(BodyZone.Mouth), Is.False);
+            Assert.That(bootstrap.Hud.IsToastVisible, Is.True);
+            Assert.That(bootstrap.Hud.LastToastMessage, Is.EqualTo("口元を開くか、口枷・インナーを外してください"));
+        }
+
+        [Test]
+        public void HudToyPalette_IncludesBreathCoverAndTowelWipeWithActiveHighlights()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+            Color accent = new Color(0.76f, 0.24f, 0.48f, 1f);
+
+            Button breathBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true)
+                .FirstOrDefault(b => b.gameObject.name == "Btn_口鼻塞ぎ");
+            Button towelBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true)
+                .FirstOrDefault(b => b.gameObject.name == "Btn_タオル拭き");
+            Assert.That(breathBtn, Is.Not.Null, "Toy palette must include Btn_口鼻塞ぎ.");
+            Assert.That(towelBtn, Is.Not.Null, "Toy palette must include Btn_タオル拭き.");
+
+            breathBtn.onClick.Invoke();
+            Assert.That(bootstrap.Toys.ActiveToy, Is.Not.Null);
+            Assert.That(bootstrap.Toys.ActiveToy.Category, Is.EqualTo(ToyCategory.BreathCover));
+            Assert.That(breathBtn.GetComponent<Image>().color, Is.EqualTo(accent));
+
+            towelBtn.onClick.Invoke();
+            Assert.That(bootstrap.Toys.ActiveToy.Category, Is.EqualTo(ToyCategory.TowelWipe));
+            Assert.That(towelBtn.GetComponent<Image>().color, Is.EqualTo(accent));
+            Assert.That(breathBtn.GetComponent<Image>().color, Is.Not.EqualTo(accent));
+
+            TMP_Text[] allTexts = bootstrap.Hud.GetComponentsInChildren<TMP_Text>(true);
+            Assert.That(
+                allTexts.Any(t => t.text == "左ドラッグ: 操作・直接着脱 / ホイール: ズーム / 右・中ドラッグ: 視点移動 / Tab: UI切替"),
+                Is.True,
+                "Bottom-right control hint must reflect direct drag & right/middle camera pan.");
+        }
     }
 }

@@ -122,9 +122,9 @@ namespace BDSMGame.Runtime
         private void OnDestroy()
         {
             UnsubscribeCoreEvents();
-            if (cameraRig != null)
+            if (toyToolController != null)
             {
-                cameraRig.SuppressRightDragPan = null;
+                toyToolController.OnBlockedActionToast -= HandleBlockedActionToast;
             }
             for (int i = 0; i < _ownedAssets.Count; i++)
             {
@@ -193,11 +193,8 @@ namespace BDSMGame.Runtime
                     garmentVisuals,
                     vfxController,
                     audioController);
-            }
-
-            if (cameraRig != null && toyToolController != null)
-            {
-                cameraRig.SuppressRightDragPan = () => toyToolController.IsRightHoldBreathCoverActive;
+                toyToolController.OnBlockedActionToast -= HandleBlockedActionToast;
+                toyToolController.OnBlockedActionToast += HandleBlockedActionToast;
             }
 
             if (activePoseProfile != null || activePoseRoot != null)
@@ -635,6 +632,11 @@ namespace BDSMGame.Runtime
             Physiology.ApplyInstantStimulus(2f * ToyInteractionEngine.GetZoneSensitivity(zone), 14f);
             audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.StimulatedMoan, false);
+        }
+
+        private void HandleBlockedActionToast(string message)
+        {
+            hudController?.ShowToast(message);
         }
 
         private void AutoDiscoverAdapters()
