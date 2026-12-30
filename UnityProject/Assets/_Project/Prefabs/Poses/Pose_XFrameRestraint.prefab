@@ -39,6 +39,8 @@ Transform:
   - {fileID: 7335487829847101783}
   - {fileID: 2753108874030864919}
   - {fileID: 6050040850273873170}
+  - {fileID: 1720984943667851238}
+  - {fileID: 7439036254044005905}
   m_Father: {fileID: 4879435990977721520}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &5414635510475417
@@ -773,6 +775,37 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Character.BodyZoneHitbox
   zone: 6
+--- !u!1 &1774370510828189486
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1720984943667851238}
+  m_Layer: 0
+  m_Name: MaskEdgeGrabAnchorL
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1720984943667851238
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1774370510828189486}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.32, y: -0.18, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6487755792168873497}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1829961276971625245
 GameObject:
   m_ObjectHideFlags: 0
@@ -1521,6 +1554,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6487755792168873497}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4738742169262478644
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7439036254044005905}
+  m_Layer: 0
+  m_Name: MaskEdgeGrabAnchorR
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7439036254044005905
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4738742169262478644}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.32, y: -0.18, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6487755792168873497}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4801525057009534244
 GameObject:
   m_ObjectHideFlags: 0
@@ -2223,6 +2287,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4884262651806345100}
+  - component: {fileID: 3672413939009049585}
   m_Layer: 0
   m_Name: Pose_XFrameRestraint
   m_TagString: Untagged
@@ -2247,6 +2312,31 @@ Transform:
   - {fileID: 773000484538858094}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3672413939009049585
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8768201061697890154}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c094b87afdcc7ba41a7ce0df961e358c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Character.BodyBoneDriver
+  headBone: {fileID: 6487755792168873497}
+  torsoBone: {fileID: 7977629506919419681}
+  chestLeftBone: {fileID: 2685903630783947802}
+  chestRightBone: {fileID: 1698327611975237333}
+  waistBone: {fileID: 7794286563069415639}
+  armLeftBone: {fileID: 5901535940010542392}
+  armRightBone: {fileID: 1877151730702442516}
+  legLeftBone: {fileID: 4132114671605658435}
+  legRightBone: {fileID: 7817969859150921254}
+  ikAnchorHandL: {fileID: 8502941580163725109}
+  ikAnchorHandR: {fileID: 4230367217976895470}
+  maskEdgeGrabAnchorL: {fileID: 1720984943667851238}
+  maskEdgeGrabAnchorR: {fileID: 7439036254044005905}
 --- !u!1 &8857022021567038943
 GameObject:
   m_ObjectHideFlags: 0

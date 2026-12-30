@@ -317,6 +317,8 @@ namespace BDSMGame.Editor
                 CreateChild(head, "HeadVfxAnchor", new Vector3(0f, 0.35f, 0f));
                 CreateChild(head, "MouthAnchor", new Vector3(0f, -0.24f, 0f));
                 CreateChild(head, "NostrilAnchor", new Vector3(0f, -0.06f, 0f));
+                CreateChild(head, "MaskEdgeGrabAnchorL", new Vector3(-0.32f, -0.18f, 0f));
+                CreateChild(head, "MaskEdgeGrabAnchorR", new Vector3(0.32f, -0.18f, 0f));
 
                 CreatePart(torso, "ArmLeft", new Vector3(-1.25f, 1.25f, 0f), 42f, sprites["ArmLeft"], 8, BodyZone.ArmLeft, new Vector2(0.48f, 2.45f), false);
                 CreatePart(torso, "ArmRight", new Vector3(1.25f, 1.25f, 0f), -42f, sprites["ArmRight"], 8, BodyZone.ArmRight, new Vector2(0.48f, 2.45f), false);
@@ -332,6 +334,9 @@ namespace BDSMGame.Editor
                 CreateChild(ikAnchors, "IkAnchor_HandR", new Vector3(2.15f, 3.35f, 0f));
                 CreateChild(ikAnchors, "IkAnchor_FootL", new Vector3(-1.20f, -3.95f, 0f));
                 CreateChild(ikAnchors, "IkAnchor_FootR", new Vector3(1.20f, -3.95f, 0f));
+
+                var boneDriver = root.AddComponent<BodyBoneDriver>();
+                boneDriver.ResolveBones();
 
                 return PrefabUtility.SaveAsPrefabAsset(root, PrefabAssetPath);
             }
