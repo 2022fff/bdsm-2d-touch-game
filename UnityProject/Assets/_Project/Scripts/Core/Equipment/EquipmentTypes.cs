@@ -75,4 +75,77 @@ namespace BDSMGame.Core.Equipment
 
         public bool IsEquipped => Item != null && Progress < 0.999f;
     }
+
+    public enum VisionState
+    {
+        Clear,
+        Peephole,
+        Blind
+    }
+
+    public enum MouthVoiceBankType
+    {
+        Clear,
+        Gagged,
+        OralFilled
+    }
+
+    public enum MaskCategory
+    {
+        Kigurumi,
+        FemaleMask,
+        LatexMask,
+        ZentaiHood
+    }
+
+    public enum MaskSubType
+    {
+        KigurumiRealistic,
+        KigurumiAnime,
+        KigurumiMonochromeSculpt,
+        FemaleWestern,
+        FemaleAsian,
+        LatexSculpted,
+        LatexSmooth,
+        LatexOpenEyes,
+        LatexOpenMouth,
+        LatexNasalHoleOnly,
+        LatexAirtightValve,
+        ZentaiFullHood
+    }
+
+    public enum MouthApertureMode
+    {
+        FixedClosed,
+        FixedOpen,
+        Openable
+    }
+
+    public enum TubeRoutingMode
+    {
+        External,
+        InternalOnly
+    }
+
+    public enum MaskNasalAttachment
+    {
+        None,
+        NasalBreathingTube,
+        NasalPlug
+    }
+
+    public enum MaskMouthInteriorAttachment
+    {
+        None,
+        BreathingMouthpiece,
+        InnerDildo,
+        BuiltInBallGag
+    }
+
+    public enum MaskInteriorReflexType
+    {
+        NasalTubeInsertion,
+        InnerDildoInsertion,
+        MouthpieceInsertion
+    }
 }

@@ -105,4 +105,109 @@ namespace BDSMGame.Core.Equipment
             return item;
         }
     }
+
+    [CreateAssetMenu(menuName = "BDSMGame/Mask Item")]
+    public sealed class MaskItemData : OutfitItemData
+    {
+        public MaskCategory Category;
+        public MaskSubType SubType;
+        public int VariantIndex;
+        public bool FixedExpression;
+        public bool DefaultVisionPeephole;
+        public MouthApertureMode DefaultMouthApertureMode;
+        public bool HasAirValve;
+        public bool HasNasalHolesOnly;
+        public float BaseAirflow;
+
+        public static MaskItemData CreateRuntime(
+            string id,
+            string displayName,
+            MaskCategory category,
+            MaskSubType subType,
+            int variantIndex,
+            SuitMaterialType material,
+            float baseAirflow,
+            bool fixedExpression,
+            bool defaultPeephole,
+            MouthApertureMode defaultMouthMode,
+            bool hasAirValve = true)
+        {
+            var mask = CreateInstance<MaskItemData>();
+            mask.ItemId = id;
+            mask.DisplayName = displayName;
+            mask.Slot = EquipSlot.HoodMask;
+            mask.Category = category;
+            mask.SubType = subType;
+            mask.VariantIndex = variantIndex;
+            mask.DefaultMaterial = material;
+            mask.BaseAirflow = Mathf.Clamp01(baseAirflow);
+            mask.AirflowReduction = 1f - mask.BaseAirflow;
+            mask.FixedExpression = fixedExpression;
+            mask.DefaultVisionPeephole = defaultPeephole;
+            mask.DefaultMouthApertureMode = defaultMouthMode;
+            mask.HasAirValve = hasAirValve;
+            mask.HasNasalHolesOnly = subType == MaskSubType.LatexNasalHoleOnly;
+            return mask;
+        }
+    }
+
+    [CreateAssetMenu(menuName = "BDSMGame/Mask Interior Item")]
+    public sealed class MaskInteriorItemData : ScriptableObject
+    {
+        public string ItemId;
+        public string DisplayName;
+        public bool IsNasalSlot;
+        public MaskNasalAttachment NasalType;
+        public MaskMouthInteriorAttachment MouthType;
+        public float AirflowFactor;
+        public bool TriggersAutonomousGag;
+    }
+
+    public static class MaskCatalogFactory
+    {
+        public static MaskItemData[] CreateDefaultCatalog()
+        {
+            var specs = new (MaskCategory cat, MaskSubType sub, int variants, SuitMaterialType mat, float airflow, bool fixedExpr, bool peephole, MouthApertureMode mouth, bool valve)[]
+            {
+                (MaskCategory.Kigurumi, MaskSubType.KigurumiRealistic, 2, SuitMaterialType.Latex, 0.72f, true, true, MouthApertureMode.FixedClosed, true),
+                (MaskCategory.Kigurumi, MaskSubType.KigurumiAnime, 2, SuitMaterialType.Latex, 0.74f, true, true, MouthApertureMode.FixedClosed, true),
+                (MaskCategory.Kigurumi, MaskSubType.KigurumiMonochromeSculpt, 2, SuitMaterialType.PvcEnamel, 0.70f, true, true, MouthApertureMode.FixedClosed, true),
+                (MaskCategory.FemaleMask, MaskSubType.FemaleWestern, 2, SuitMaterialType.Latex, 0.65f, false, true, MouthApertureMode.Openable, true),
+                (MaskCategory.FemaleMask, MaskSubType.FemaleAsian, 2, SuitMaterialType.Latex, 0.65f, false, true, MouthApertureMode.Openable, true),
+                (MaskCategory.LatexMask, MaskSubType.LatexSculpted, 1, SuitMaterialType.Latex, 0.55f, false, false, MouthApertureMode.Openable, true),
+                (MaskCategory.LatexMask, MaskSubType.LatexSmooth, 1, SuitMaterialType.Latex, 0.35f, false, false, MouthApertureMode.FixedClosed, false),
+                (MaskCategory.LatexMask, MaskSubType.LatexOpenEyes, 1, SuitMaterialType.Latex, 0.45f, false, true, MouthApertureMode.FixedClosed, false),
+                (MaskCategory.LatexMask, MaskSubType.LatexOpenMouth, 1, SuitMaterialType.Latex, 0.60f, false, false, MouthApertureMode.FixedOpen, false),
+                (MaskCategory.LatexMask, MaskSubType.LatexNasalHoleOnly, 1, SuitMaterialType.Latex, 0.40f, false, false, MouthApertureMode.FixedClosed, false),
+                (MaskCategory.LatexMask, MaskSubType.LatexAirtightValve, 1, SuitMaterialType.Latex, 0.80f, false, false, MouthApertureMode.FixedClosed, true),
+                (MaskCategory.ZentaiHood, MaskSubType.ZentaiFullHood, 1, SuitMaterialType.Zentai, 0.85f, false, false, MouthApertureMode.FixedClosed, false),
+            };
+
+            int total = 0;
+            for (int i = 0; i < specs.Length; i++) total += specs[i].variants;
+
+            var catalog = new MaskItemData[total];
+            int idx = 0;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                var s = specs[i];
+                for (int v = 0; v < s.variants; v++)
+                {
+                    catalog[idx++] = MaskItemData.CreateRuntime(
+                        $"mask_{s.sub}_{v}",
+                        $"{s.sub} #{v + 1}",
+                        s.cat,
+                        s.sub,
+                        v,
+                        s.mat,
+                        s.airflow,
+                        s.fixedExpr,
+                        s.peephole,
+                        s.mouth,
+                        s.valve);
+                }
+            }
+            return catalog;
+        }
+    }
 }
