@@ -22,6 +22,7 @@ namespace BDSMGame.Runtime
         [Header("Scene Adapters")]
         [SerializeField] private CameraRigController cameraRig;
         [SerializeField] private BodyBoneDriver bodyBoneDriver;
+        [SerializeField] private FacialRigController facialRigController;
         [SerializeField] private GarmentVisualController garmentVisuals;
         [SerializeField] private AdultVfxController vfxController;
         [SerializeField] private DynamicAudioController audioController;
@@ -46,6 +47,7 @@ namespace BDSMGame.Runtime
         public ResidueManager Residue { get; private set; }
         public ToyInteractionEngine Toys { get; private set; }
         public ProceduralMotionSolver MotionSolver { get; private set; }
+        public FacialRigSolver FacialSolver { get; private set; }
         public AudioRoutingLogic AudioRouting { get; private set; }
 
         public MaskItemData[] MaskCatalog { get; private set; }
@@ -54,6 +56,7 @@ namespace BDSMGame.Runtime
 
         public CameraRigController CameraRig => cameraRig;
         public BodyBoneDriver BoneDriver => bodyBoneDriver;
+        public FacialRigController FacialRig => facialRigController;
         public GarmentVisualController GarmentVisuals => garmentVisuals;
         public AdultVfxController Vfx => vfxController;
         public DynamicAudioController Audio => audioController;
@@ -64,7 +67,9 @@ namespace BDSMGame.Runtime
 
         public bool EdgeLockEnabled { get; set; }
         public bool BeggingSubtitlesEnabled { get; set; } = true;
+        public FacialManualOverride FacialManualOverride { get; set; } = FacialManualOverride.Default;
         public ProceduralMotionOutput LastMotionOutput { get; private set; }
+        public FacialRigOutput LastFacialOutput { get; private set; }
         public PhysiologySnapshot LastSnapshot => Physiology != null ? Physiology.Current : default;
 
         public void ConfigureSceneReferences(
@@ -76,10 +81,12 @@ namespace BDSMGame.Runtime
             ToyToolController toyToolRef,
             GameHudController hudRef,
             PoseProfileData poseProfileRef,
-            GameObject poseRootRef)
+            GameObject poseRootRef,
+            FacialRigController facialRigRef = null)
         {
             cameraRig = cameraRigRef;
             bodyBoneDriver = boneDriverRef;
+            facialRigController = facialRigRef;
             garmentVisuals = garmentRef;
             vfxController = vfxRef;
             audioController = audioRef;
@@ -147,6 +154,7 @@ namespace BDSMGame.Runtime
             Residue = new ResidueManager();
             Toys = new ToyInteractionEngine(Equipment, MaskSystem, Residue);
             MotionSolver = new ProceduralMotionSolver();
+            FacialSolver = new FacialRigSolver();
             AudioRouting = new AudioRoutingLogic();
 
             MaskCatalog = MaskCatalogFactory.CreateDefaultCatalog();
@@ -214,6 +222,7 @@ namespace BDSMGame.Runtime
                 }
 
                 bodyBoneDriver?.CaptureBindPose();
+                facialRigController?.BindRig(activePoseRoot);
                 garmentVisuals?.BindRig(activePoseRoot.transform);
                 vfxController?.BindRig(activePoseRoot.transform);
             }
@@ -300,6 +309,35 @@ namespace BDSMGame.Runtime
             LastMotionOutput = motion;
             bodyBoneDriver?.Apply(motion, armsRestrained);
             garmentVisuals?.SetMaskEdgeStretch(motion.MaskEdgeStretchAmount);
+
+            Vector2 gazeTarget = Vector2.zero;
+            if (toyToolController != null && toyToolController.HasWorldCursorPosition && bodyBoneDriver != null && bodyBoneDriver.HeadBone != null)
+            {
+                Vector3 headPos = bodyBoneDriver.HeadBone.position;
+                Vector2 delta = toyToolController.LastWorldCursorPosition - new Vector2(headPos.x, headPos.y);
+                gazeTarget = new Vector2(Mathf.Clamp(delta.x / 2.0f, -1f, 1f), Mathf.Clamp(delta.y / 2.0f, -1f, 1f));
+            }
+
+            bool oralInsertionActive = Toys.ActiveInsertion.IsActive && Toys.ActiveInsertion.TargetZone == BodyZone.Mouth;
+            var facialInput = new FacialRigInput
+            {
+                Physiology = snap,
+                VisionState = MaskSystem.ComputeVisionState(),
+                MouthInterior = MaskSystem.MouthInteriorAttachment,
+                OralInsertionActive = oralInsertionActive,
+                OralInsertionDepth01 = oralInsertionActive ? Toys.ActiveInsertion.Depth01 : 0f,
+                MouthExternalGagActive = Equipment.IsSlotEquipped(EquipSlot.MouthExternal),
+                WearingMask = Equipment.IsSlotEquipped(EquipSlot.HoodMask),
+                EyeAnticipationLevel = eyeAnticipation,
+                NormalizedGazeTarget = gazeTarget,
+                GagPulse = _gagPulse,
+                InsertionReflexPulse = _insertionReflexPulse,
+                ManualOverride = FacialManualOverride
+            };
+            FacialRigOutput facial = FacialSolver.Evaluate(time, facialInput);
+            LastFacialOutput = facial;
+            facialRigController?.Apply(facial);
+            vfxController?.SetFaceTone(facial.FaceFlush, facial.FacePallor, facial.LipCyanosis);
 
             garmentVisuals?.ApplyVisuals(safeDt, Equipment, MaskSystem, Residue);
             vfxController?.TickVfx(safeDt, snap, Equipment, MaskSystem, Residue);
@@ -481,6 +519,7 @@ namespace BDSMGame.Runtime
         private void AutoDiscoverAdapters()
         {
             cameraRig = cameraRig ?? FindInScene<CameraRigController>();
+            facialRigController = facialRigController ?? GetComponentInChildren<FacialRigController>(true) ?? FindInScene<FacialRigController>();
             garmentVisuals = garmentVisuals ?? GetComponentInChildren<GarmentVisualController>(true) ?? FindInScene<GarmentVisualController>();
             vfxController = vfxController ?? GetComponentInChildren<AdultVfxController>(true) ?? FindInScene<AdultVfxController>();
             audioController = audioController ?? GetComponentInChildren<DynamicAudioController>(true) ?? FindInScene<DynamicAudioController>();

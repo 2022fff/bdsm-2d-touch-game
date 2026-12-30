@@ -32,6 +32,9 @@ namespace BDSMGame.Runtime.VFX
     {
         private static readonly int BlushAmountId = Shader.PropertyToID("_BlushAmount");
         private static readonly int CyanosisTintId = Shader.PropertyToID("_CyanosisTint");
+        private static readonly int FaceFlushAmountId = Shader.PropertyToID("_FaceFlushAmount");
+        private static readonly int FacePallorAmountId = Shader.PropertyToID("_FacePallorAmount");
+        private static readonly int LipCyanosisAmountId = Shader.PropertyToID("_LipCyanosisAmount");
         private static readonly int SweatGlossId = Shader.PropertyToID("_SweatGloss");
         private static readonly int BodyResidueAmountId = Shader.PropertyToID("_BodyResidueAmount");
         private static readonly int WhipMarkAmountId = Shader.PropertyToID("_WhipMarkAmount");
@@ -54,6 +57,9 @@ namespace BDSMGame.Runtime.VFX
         private MaterialPropertyBlock _mpb;
         private Vector2 _pinchCenter = new Vector2(0.5f, 0.5f);
         private Vector2 _pinchVector;
+        private float _faceFlush;
+        private float _facePallor;
+        private float _lipCyanosis;
         private float _gagExpressionHoldTimer;
         private bool _wasMucusActive;
 
@@ -85,17 +91,35 @@ namespace BDSMGame.Runtime.VFX
                 else if (n == "FaceBase") expressionRenderer = tr.GetComponent<SpriteRenderer>();
 
                 var sr = tr.GetComponent<SpriteRenderer>();
-                if (sr != null
-                    && n != "Hair"
-                    && n != "SuitOverlay"
-                    && n != "MaskOverlay"
-                    && n != "OuterGearOverlay")
+                if (sr != null && !IsExcludedFromSkin(n))
                 {
                     skinList.Add(sr);
                 }
             }
 
             skinRenderers = skinList.ToArray();
+        }
+
+        private static bool IsExcludedFromSkin(string n)
+        {
+            return n == "Hair"
+                || n == "SuitOverlay"
+                || n == "MaskOverlay"
+                || n == "OuterGearOverlay"
+                || n == "MouthInterior"
+                || n == "Tongue"
+                || n == "FaceFlushOverlay"
+                || n.StartsWith("EyeWhite", StringComparison.Ordinal)
+                || n.StartsWith("Pupil", StringComparison.Ordinal)
+                || n.StartsWith("EyeHighlight", StringComparison.Ordinal)
+                || n.StartsWith("Brow", StringComparison.Ordinal);
+        }
+
+        public void SetFaceTone(float flush, float pallor, float lipCyanosis)
+        {
+            _faceFlush = Mathf.Clamp01(flush);
+            _facePallor = Mathf.Clamp01(pallor);
+            _lipCyanosis = Mathf.Clamp01(lipCyanosis);
         }
 
         public void SetPinchDeform(Vector2 uvCenter, Vector2 vector)
@@ -213,6 +237,9 @@ namespace BDSMGame.Runtime.VFX
                 sr.GetPropertyBlock(_mpb);
                 _mpb.SetFloat(BlushAmountId, blush);
                 _mpb.SetFloat(CyanosisTintId, cyanosis);
+                _mpb.SetFloat(FaceFlushAmountId, _faceFlush);
+                _mpb.SetFloat(FacePallorAmountId, _facePallor);
+                _mpb.SetFloat(LipCyanosisAmountId, _lipCyanosis);
                 _mpb.SetFloat(SweatGlossId, sweatGloss);
                 _mpb.SetFloat(BodyResidueAmountId, bodyResidue);
                 _mpb.SetFloat(WhipMarkAmountId, peakWhip);

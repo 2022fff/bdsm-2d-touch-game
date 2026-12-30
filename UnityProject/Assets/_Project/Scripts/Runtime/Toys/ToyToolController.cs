@@ -37,6 +37,8 @@ namespace BDSMGame.Runtime.Toys
         public float CurrentStimulationRate { get; private set; }
         public float CurrentEyeAnticipationLevel { get; private set; }
         public float CurrentCursorSpeed { get; private set; }
+        public Vector2 LastWorldCursorPosition => _lastWorldPos;
+        public bool HasWorldCursorPosition => _hasLastWorldPos;
         public bool BreathCoverToggled { get; private set; }
         public bool ExternalTickDriven { get; set; }
         public bool IsRightHoldBreathCoverActive =>

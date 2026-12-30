@@ -119,163 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &315680343
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 315680348}
-  - component: {fileID: 315680347}
-  - component: {fileID: 315680346}
-  - component: {fileID: 315680345}
-  - component: {fileID: 315680344}
-  m_Layer: 0
-  m_Name: Main Camera
-  m_TagString: MainCamera
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &315680344
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 315680343}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d8df282439e45a146bc63dd9f0419138, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Camera.CameraRigController
-  activeProfile: {fileID: 11400000, guid: 83114ade64ebb8e47a54016b02f97645, type: 2}
-  minOrthoSize: 1.2
-  maxOrthoSize: 7.5
-  panBounds: {x: 4.5, y: 4.5}
-  smoothSpeed: 10
-  wheelZoomSensitivity: 0.004
---- !u!114 &315680345
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 315680343}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
-  m_RenderShadows: 1
-  m_RequiresDepthTextureOption: 2
-  m_RequiresOpaqueTextureOption: 2
-  m_CameraType: 0
-  m_Cameras: []
-  m_RendererIndex: -1
-  m_VolumeLayerMask:
-    serializedVersion: 2
-    m_Bits: 1
-  m_VolumeTrigger: {fileID: 0}
-  m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 0
-  m_Antialiasing: 0
-  m_AntialiasingQuality: 2
-  m_StopNaN: 0
-  m_Dithering: 0
-  m_ClearDepth: 1
-  m_AllowXRRendering: 1
-  m_AllowHDROutput: 1
-  m_UseScreenCoordOverride: 0
-  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
-  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
-  m_RequiresDepthTexture: 0
-  m_RequiresColorTexture: 0
-  m_TaaSettings:
-    m_Quality: 3
-    m_FrameInfluence: 0.1
-    m_JitterScale: 1
-    m_MipBias: 0
-    m_VarianceClampScale: 0.9
-    m_ContrastAdaptiveSharpening: 0
-  m_Version: 2
---- !u!81 &315680346
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 315680343}
-  m_Enabled: 1
---- !u!20 &315680347
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 315680343}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.1, g: 0.08, b: 0.12, a: 1}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 2
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 0.3
-  far clip plane: 1000
-  field of view: 60
-  orthographic: 1
-  orthographic size: 5.2
-  m_Depth: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 1
-  m_AllowMSAA: 1
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
---- !u!4 &315680348
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 315680343}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -10}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &765440800
+--- !u!1001 &362199433
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -332,183 +176,208 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
---- !u!114 &765440801 stripped
+--- !u!114 &362199434 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 3672413939009049585, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 765440834}
+  m_GameObject: {fileID: 362199472}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c094b87afdcc7ba41a7ce0df961e358c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Character.BodyBoneDriver
---- !u!212 &765440802 stripped
+--- !u!212 &362199435 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 7679648521964185143, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440803 stripped
+--- !u!212 &362199436 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 1514102929508005905, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440804 stripped
+--- !u!212 &362199437 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 1234119104282009091, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440805 stripped
+--- !u!212 &362199438 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 1278874100913149281, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440806 stripped
+--- !u!212 &362199439 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 3263771068327535523, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440807 stripped
+--- !u!212 &362199440 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 4508761099409829826, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440808 stripped
+--- !u!212 &362199441 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 4777787916878808897, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440809 stripped
+--- !u!212 &362199442 stripped
 SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 819354611483039353, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_CorrespondingSourceObject: {fileID: 7601658398565052146, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440810 stripped
+--- !u!212 &362199443 stripped
 SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 5529351374277538848, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_CorrespondingSourceObject: {fileID: 557410830710212237, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440811 stripped
+--- !u!212 &362199444 stripped
 SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 3769370304760443934, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_CorrespondingSourceObject: {fileID: 1967973194921216220, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440812 stripped
+--- !u!212 &362199445 stripped
 SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 6882633162296419100, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_CorrespondingSourceObject: {fileID: 6901703853172160591, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440813 stripped
+--- !u!212 &362199446 stripped
 SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 5378091045691563162, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_CorrespondingSourceObject: {fileID: 1083647986466567858, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440814 stripped
+--- !u!212 &362199447 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 8197775501978550356, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440815 stripped
+--- !u!212 &362199448 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 451514594967699378, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440816 stripped
+--- !u!212 &362199449 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 2637173292174552390, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440817 stripped
+--- !u!212 &362199450 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 2289024077832181796, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440818 stripped
+--- !u!212 &362199451 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 364305912508898372, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440819 stripped
+--- !u!212 &362199452 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 5735238983321152627, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440820 stripped
+--- !u!212 &362199453 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 656734870665915214, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440821 stripped
+--- !u!212 &362199454 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 4800633672009159794, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440822 stripped
+--- !u!212 &362199455 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 4756180057691112376, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440823 stripped
+--- !u!212 &362199456 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 5627154747675881535, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440824 stripped
+--- !u!212 &362199457 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 1145660489602500812, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440825 stripped
+--- !u!212 &362199458 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 761406618907799521, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440826 stripped
+--- !u!212 &362199459 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 6913915061144787043, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440827 stripped
+--- !u!212 &362199460 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 6677262104315308579, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440828 stripped
+--- !u!212 &362199461 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 3402187098896616923, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &765440829 stripped
+--- !u!4 &362199462 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6487755792168873497, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &765440830 stripped
+--- !u!4 &362199463 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6050040850273873170, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &765440831 stripped
+--- !u!4 &362199464 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2753108874030864919, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440832 stripped
+--- !u!212 &362199465 stripped
+SpriteRenderer:
+  m_CorrespondingSourceObject: {fileID: 1740040901147928861, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
+  m_PrefabAsset: {fileID: 0}
+--- !u!212 &362199466 stripped
+SpriteRenderer:
+  m_CorrespondingSourceObject: {fileID: 7302360851596335042, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
+  m_PrefabAsset: {fileID: 0}
+--- !u!212 &362199467 stripped
+SpriteRenderer:
+  m_CorrespondingSourceObject: {fileID: 1898066507035668407, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
+  m_PrefabAsset: {fileID: 0}
+--- !u!212 &362199468 stripped
+SpriteRenderer:
+  m_CorrespondingSourceObject: {fileID: 4113049586043036729, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
+  m_PrefabAsset: {fileID: 0}
+--- !u!212 &362199469 stripped
+SpriteRenderer:
+  m_CorrespondingSourceObject: {fileID: 679138299772632885, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  m_PrefabInstance: {fileID: 362199433}
+  m_PrefabAsset: {fileID: 0}
+--- !u!212 &362199470 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 5450201750235766304, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &765440833 stripped
+--- !u!212 &362199471 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 5414635510475417, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &765440834 stripped
+--- !u!1 &362199472 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8768201061697890154, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  m_PrefabInstance: {fileID: 765440800}
+  m_PrefabInstance: {fileID: 362199433}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1009564038
+--- !u!1 &443306265
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -516,237 +385,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1009564046}
-  - component: {fileID: 1009564045}
-  - component: {fileID: 1009564044}
-  - component: {fileID: 1009564043}
-  - component: {fileID: 1009564042}
-  - component: {fileID: 1009564041}
-  - component: {fileID: 1009564040}
-  - component: {fileID: 1009564039}
-  m_Layer: 0
-  m_Name: GameSystems
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1009564039
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009564038}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6ac457fb79324164784e94e4eb894363, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Character.PoseRigController
-  bootstrap: {fileID: 1009564040}
-  hudController: {fileID: 1009564041}
-  poseEntries:
-  - PoseId: 0
-    Profile: {fileID: 11400000, guid: 83114ade64ebb8e47a54016b02f97645, type: 2}
-    Prefab: {fileID: 8768201061697890154, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
-  - PoseId: 1
-    Profile: {fileID: 11400000, guid: 2b7e6aee2baf0504ab17ba04b50ee60b, type: 2}
-    Prefab: {fileID: 3653141393762240663, guid: f9023d908a2c7954d97d0276d998d21d, type: 3}
-  - PoseId: 2
-    Profile: {fileID: 11400000, guid: 6c52ccf9d01ea8d459f3e6e7a5e3ed77, type: 2}
-    Prefab: {fileID: 1142181067091592529, guid: 9c470d58a50774a46b74a6f2e75d53a3, type: 3}
-  - PoseId: 3
-    Profile: {fileID: 11400000, guid: 874ddf908226f3847a89c54c704a9517, type: 2}
-    Prefab: {fileID: 2099038080116378045, guid: ace8a37ce17ab304185a085b650d8d8e, type: 3}
-  activePoseInstance: {fileID: 765440834}
-  activePoseId: 0
-  activeProfile: {fileID: 11400000, guid: 83114ade64ebb8e47a54016b02f97645, type: 2}
---- !u!114 &1009564040
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009564038}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 12ef68dc2a5ea714484b4f69e23eb3ad, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.GameBootstrap
-  cameraRig: {fileID: 315680344}
-  bodyBoneDriver: {fileID: 765440801}
-  garmentVisuals: {fileID: 1009564045}
-  vfxController: {fileID: 1009564044}
-  audioController: {fileID: 1009564043}
-  toyToolController: {fileID: 1009564042}
-  hudController: {fileID: 1009564041}
-  activePoseProfile: {fileID: 11400000, guid: 83114ade64ebb8e47a54016b02f97645, type: 2}
-  activePoseRoot: {fileID: 765440834}
---- !u!114 &1009564041
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009564038}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a111e16aa7840744a978bc4acbd0438a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.UI.GameHudController
---- !u!114 &1009564042
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009564038}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bb40a8f25b6b7ff4e951db9001545e3a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Toys.ToyToolController
-  worldCamera: {fileID: 0}
-  garmentVisuals: {fileID: 0}
-  vfxController: {fileID: 0}
-  audioController: {fileID: 0}
-  insertionVisualTransform: {fileID: 0}
-  insertionDepthMask: {fileID: 0}
-  pinchStrength: 0.08
-  insertionDragScale: 0.35
-  insertionVisualTravel: 0.35
---- !u!114 &1009564043
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009564038}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ff9a2578baf7e3240a195013bcbba007, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Audio.DynamicAudioController
-  audioMixer: {fileID: 0}
-  voiceSource: {fileID: 0}
-  breathSource: {fileID: 0}
-  rubSource: {fileID: 0}
-  sfxSource: {fileID: 0}
-  vibeSource: {fileID: 0}
-  voiceLowPass: {fileID: 0}
-  voiceReverb: {fileID: 0}
-  breathLowPass: {fileID: 0}
-  breathReverb: {fileID: 0}
-  clearVoiceBank:
-    Entries: []
-  gaggedVoiceBank:
-    Entries: []
-  oralFilledVoiceBank:
-    Entries: []
-  breathLoopClip: {fileID: 0}
-  latexRubClip: {fileID: 0}
-  zentaiRubClip: {fileID: 0}
-  vibeLoopClip: {fileID: 0}
-  namedSfxClips: []
---- !u!114 &1009564044
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009564038}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d7f68b682de7e314f9ecf4e145051ccc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.VFX.AdultVfxController
-  skinRenderers:
-  - {fileID: 765440825}
-  - {fileID: 765440828}
-  - {fileID: 765440827}
-  - {fileID: 765440826}
-  - {fileID: 765440833}
-  - {fileID: 765440832}
-  - {fileID: 765440824}
-  - {fileID: 765440822}
-  - {fileID: 765440820}
-  - {fileID: 765440818}
-  - {fileID: 765440817}
-  - {fileID: 765440816}
-  - {fileID: 765440815}
-  - {fileID: 765440814}
-  - {fileID: 765440823}
-  - {fileID: 765440821}
-  - {fileID: 765440819}
-  - {fileID: 765440813}
-  - {fileID: 765440812}
-  - {fileID: 765440811}
-  - {fileID: 765440810}
-  - {fileID: 765440809}
-  - {fileID: 765440802}
-  - {fileID: 765440808}
-  - {fileID: 765440806}
-  - {fileID: 765440804}
-  - {fileID: 765440807}
-  - {fileID: 765440805}
-  - {fileID: 765440803}
-  expressionRenderer: {fileID: 765440832}
-  expressionSprites: []
-  mouthAnchor: {fileID: 765440831}
-  nostrilAnchor: {fileID: 765440830}
-  maskPullTipAnchor: {fileID: 0}
-  mucusStrandRenderer: {fileID: 0}
-  mucusDropletBurst: {fileID: 0}
-  whipFadeRatePerSec: 0.04
-  mucusSegments: 10
---- !u!114 &1009564045
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009564038}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 16a375d4715809842bb63effa8a995ea, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Equipment.GarmentVisualController
-  suitRenderer: {fileID: 0}
-  maskRenderer: {fileID: 0}
-  outerGearRenderer: {fileID: 0}
-  headBone: {fileID: 765440829}
-  nasalTubeAnchor: {fileID: 765440830}
-  mouthTubeAnchor: {fileID: 765440831}
-  externalNasalTubeRenderer: {fileID: 0}
-  externalMouthTubeRenderer: {fileID: 0}
-  xrayPreviewAlpha: 0.35
-  tubeLength: 0.85
-  tubeSegments: 8
---- !u!4 &1009564046
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1009564038}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1107712900
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1107712902}
-  - component: {fileID: 1107712901}
+  - component: {fileID: 443306267}
+  - component: {fileID: 443306266}
   m_Layer: 0
   m_Name: Global Light 2D
   m_TagString: Untagged
@@ -754,13 +394,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1107712901
+--- !u!114 &443306266
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1107712900}
+  m_GameObject: {fileID: 443306265}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 073797afb82c5a1438f328866b10b3f0, type: 3}
@@ -772,7 +412,7 @@ MonoBehaviour:
   m_Light2DProvider:
     rid: -2
   m_SelectionSources:
-    rid: 3989275171467821139
+    rid: 3989275171467821140
   m_FalloffIntensity: 0.5
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Intensity: 1
@@ -820,19 +460,19 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 3989275171467821139
+    - rid: 3989275171467821140
       type: {class: Light2DProviderSources, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_SelectedHashCode: 4
         m_SelectedSource:
           rid: -2
---- !u!4 &1107712902
+--- !u!4 &443306267
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1107712900}
+  m_GameObject: {fileID: 443306265}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -841,7 +481,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1474178707
+--- !u!1 &974580012
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -849,9 +489,413 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1474178710}
-  - component: {fileID: 1474178709}
-  - component: {fileID: 1474178708}
+  - component: {fileID: 974580017}
+  - component: {fileID: 974580016}
+  - component: {fileID: 974580015}
+  - component: {fileID: 974580014}
+  - component: {fileID: 974580013}
+  m_Layer: 0
+  m_Name: Main Camera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &974580013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974580012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8df282439e45a146bc63dd9f0419138, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Camera.CameraRigController
+  activeProfile: {fileID: 11400000, guid: 83114ade64ebb8e47a54016b02f97645, type: 2}
+  minOrthoSize: 1.2
+  maxOrthoSize: 7.5
+  panBounds: {x: 4.5, y: 4.5}
+  smoothSpeed: 10
+  wheelZoomSensitivity: 0.004
+--- !u!114 &974580014
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974580012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
+--- !u!81 &974580015
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974580012}
+  m_Enabled: 1
+--- !u!20 &974580016
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974580012}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.1, g: 0.08, b: 0.12, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 1000
+  field of view: 60
+  orthographic: 1
+  orthographic size: 5.2
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &974580017
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974580012}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1299247443
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1299247452}
+  - component: {fileID: 1299247451}
+  - component: {fileID: 1299247450}
+  - component: {fileID: 1299247449}
+  - component: {fileID: 1299247448}
+  - component: {fileID: 1299247447}
+  - component: {fileID: 1299247446}
+  - component: {fileID: 1299247445}
+  - component: {fileID: 1299247444}
+  m_Layer: 0
+  m_Name: GameSystems
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1299247444
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ac457fb79324164784e94e4eb894363, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Character.PoseRigController
+  bootstrap: {fileID: 1299247445}
+  hudController: {fileID: 1299247446}
+  poseEntries:
+  - PoseId: 0
+    Profile: {fileID: 11400000, guid: 83114ade64ebb8e47a54016b02f97645, type: 2}
+    Prefab: {fileID: 8768201061697890154, guid: 002d87b72e321e54492fd30a9871365f, type: 3}
+  - PoseId: 1
+    Profile: {fileID: 11400000, guid: 2b7e6aee2baf0504ab17ba04b50ee60b, type: 2}
+    Prefab: {fileID: 3653141393762240663, guid: f9023d908a2c7954d97d0276d998d21d, type: 3}
+  - PoseId: 2
+    Profile: {fileID: 11400000, guid: 6c52ccf9d01ea8d459f3e6e7a5e3ed77, type: 2}
+    Prefab: {fileID: 1142181067091592529, guid: 9c470d58a50774a46b74a6f2e75d53a3, type: 3}
+  - PoseId: 3
+    Profile: {fileID: 11400000, guid: 874ddf908226f3847a89c54c704a9517, type: 2}
+    Prefab: {fileID: 2099038080116378045, guid: ace8a37ce17ab304185a085b650d8d8e, type: 3}
+  activePoseInstance: {fileID: 362199472}
+  activePoseId: 0
+  activeProfile: {fileID: 11400000, guid: 83114ade64ebb8e47a54016b02f97645, type: 2}
+--- !u!114 &1299247445
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12ef68dc2a5ea714484b4f69e23eb3ad, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.GameBootstrap
+  cameraRig: {fileID: 974580013}
+  bodyBoneDriver: {fileID: 362199434}
+  facialRigController: {fileID: 1299247451}
+  garmentVisuals: {fileID: 1299247450}
+  vfxController: {fileID: 1299247449}
+  audioController: {fileID: 1299247448}
+  toyToolController: {fileID: 1299247447}
+  hudController: {fileID: 1299247446}
+  activePoseProfile: {fileID: 11400000, guid: 83114ade64ebb8e47a54016b02f97645, type: 2}
+  activePoseRoot: {fileID: 362199472}
+--- !u!114 &1299247446
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a111e16aa7840744a978bc4acbd0438a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.UI.GameHudController
+--- !u!114 &1299247447
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb40a8f25b6b7ff4e951db9001545e3a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Toys.ToyToolController
+  worldCamera: {fileID: 0}
+  garmentVisuals: {fileID: 0}
+  vfxController: {fileID: 0}
+  audioController: {fileID: 0}
+  insertionVisualTransform: {fileID: 0}
+  insertionDepthMask: {fileID: 0}
+  pinchStrength: 0.08
+  insertionDragScale: 0.35
+  insertionVisualTravel: 0.35
+--- !u!114 &1299247448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff9a2578baf7e3240a195013bcbba007, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Audio.DynamicAudioController
+  audioMixer: {fileID: 0}
+  voiceSource: {fileID: 0}
+  breathSource: {fileID: 0}
+  rubSource: {fileID: 0}
+  sfxSource: {fileID: 0}
+  vibeSource: {fileID: 0}
+  voiceLowPass: {fileID: 0}
+  voiceReverb: {fileID: 0}
+  breathLowPass: {fileID: 0}
+  breathReverb: {fileID: 0}
+  clearVoiceBank:
+    Entries: []
+  gaggedVoiceBank:
+    Entries: []
+  oralFilledVoiceBank:
+    Entries: []
+  breathLoopClip: {fileID: 0}
+  latexRubClip: {fileID: 0}
+  zentaiRubClip: {fileID: 0}
+  vibeLoopClip: {fileID: 0}
+  namedSfxClips: []
+--- !u!114 &1299247449
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7f68b682de7e314f9ecf4e145051ccc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.VFX.AdultVfxController
+  skinRenderers:
+  - {fileID: 362199458}
+  - {fileID: 362199461}
+  - {fileID: 362199460}
+  - {fileID: 362199459}
+  - {fileID: 362199471}
+  - {fileID: 362199470}
+  - {fileID: 362199469}
+  - {fileID: 362199468}
+  - {fileID: 362199467}
+  - {fileID: 362199466}
+  - {fileID: 362199465}
+  - {fileID: 362199457}
+  - {fileID: 362199455}
+  - {fileID: 362199453}
+  - {fileID: 362199451}
+  - {fileID: 362199450}
+  - {fileID: 362199449}
+  - {fileID: 362199448}
+  - {fileID: 362199447}
+  - {fileID: 362199456}
+  - {fileID: 362199454}
+  - {fileID: 362199452}
+  - {fileID: 362199446}
+  - {fileID: 362199445}
+  - {fileID: 362199444}
+  - {fileID: 362199443}
+  - {fileID: 362199442}
+  - {fileID: 362199435}
+  - {fileID: 362199441}
+  - {fileID: 362199439}
+  - {fileID: 362199437}
+  - {fileID: 362199440}
+  - {fileID: 362199438}
+  - {fileID: 362199436}
+  expressionRenderer: {fileID: 362199470}
+  expressionSprites: []
+  mouthAnchor: {fileID: 362199464}
+  nostrilAnchor: {fileID: 362199463}
+  maskPullTipAnchor: {fileID: 0}
+  mucusStrandRenderer: {fileID: 0}
+  mucusDropletBurst: {fileID: 0}
+  whipFadeRatePerSec: 0.04
+  mucusSegments: 10
+--- !u!114 &1299247450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 16a375d4715809842bb63effa8a995ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Equipment.GarmentVisualController
+  suitRenderer: {fileID: 0}
+  maskRenderer: {fileID: 0}
+  outerGearRenderer: {fileID: 0}
+  headBone: {fileID: 362199462}
+  nasalTubeAnchor: {fileID: 362199463}
+  mouthTubeAnchor: {fileID: 362199464}
+  externalNasalTubeRenderer: {fileID: 0}
+  externalMouthTubeRenderer: {fileID: 0}
+  xrayPreviewAlpha: 0.35
+  tubeLength: 0.85
+  tubeSegments: 8
+--- !u!114 &1299247451
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7980b72dd3d3ba47881bfee7e20d4cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BDSMGame.Runtime::BDSMGame.Runtime.Character.FacialRigController
+--- !u!4 &1299247452
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1299247443}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1839425452
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1839425455}
+  - component: {fileID: 1839425454}
+  - component: {fileID: 1839425453}
   m_Layer: 0
   m_Name: EventSystem
   m_TagString: Untagged
@@ -859,13 +903,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1474178708
+--- !u!114 &1839425453
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1474178707}
+  m_GameObject: {fileID: 1839425452}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 01614664b831546d2ae94a42149d80ac, type: 3}
@@ -890,13 +934,13 @@ MonoBehaviour:
   m_PointerBehavior: 0
   m_CursorLockBehavior: 0
   m_ScrollDeltaPerTick: 6
---- !u!114 &1474178709
+--- !u!114 &1839425454
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1474178707}
+  m_GameObject: {fileID: 1839425452}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
@@ -905,13 +949,13 @@ MonoBehaviour:
   m_FirstSelected: {fileID: 0}
   m_sendNavigationEvents: 1
   m_DragThreshold: 10
---- !u!4 &1474178710
+--- !u!4 &1839425455
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1474178707}
+  m_GameObject: {fileID: 1839425452}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -924,8 +968,8 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 315680348}
-  - {fileID: 1107712902}
-  - {fileID: 765440800}
-  - {fileID: 1474178710}
-  - {fileID: 1009564046}
+  - {fileID: 974580017}
+  - {fileID: 443306267}
+  - {fileID: 362199433}
+  - {fileID: 1839425455}
+  - {fileID: 1299247452}

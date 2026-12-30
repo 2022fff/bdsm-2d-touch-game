@@ -6,6 +6,9 @@ Shader "BDSMGame/CharacterSkin2D"
         _Color ("Tint", Color) = (1, 1, 1, 1)
         _BlushAmount ("Blush Amount", Range(0, 1)) = 0
         _CyanosisTint ("Cyanosis Tint", Range(0, 1)) = 0
+        _FaceFlushAmount ("Face Flush Amount", Range(0, 1)) = 0
+        _FacePallorAmount ("Face Pallor Amount", Range(0, 1)) = 0
+        _LipCyanosisAmount ("Lip Cyanosis Amount", Range(0, 1)) = 0
         _SweatGloss ("Sweat Gloss", Range(0, 1)) = 0
         _BodyResidueAmount ("Body Residue Amount", Range(0, 1)) = 0
         _WhipMarkAmount ("Whip Mark Amount", Range(0, 1)) = 0
@@ -58,6 +61,9 @@ Shader "BDSMGame/CharacterSkin2D"
                 half4 _Color;
                 half _BlushAmount;
                 half _CyanosisTint;
+                half _FaceFlushAmount;
+                half _FacePallorAmount;
+                half _LipCyanosisAmount;
                 half _SweatGloss;
                 half _BodyResidueAmount;
                 half _WhipMarkAmount;
@@ -100,6 +106,17 @@ Shader "BDSMGame/CharacterSkin2D"
                 // Hypoxia cyanosis tint
                 half3 cyanosisTarget = half3(0.46h, 0.56h, 0.88h);
                 rgb = lerp(rgb, rgb * cyanosisTarget + half3(0.0h, 0.03h, 0.12h), saturate(_CyanosisTint) * 0.48h);
+
+                // Dedicated face flush (warm rosy), face pallor (cool pale), and lip cyanosis
+                half3 faceFlushTarget = half3(1.0h, 0.42h, 0.48h);
+                rgb = lerp(rgb, rgb * faceFlushTarget + half3(0.18h, 0.01h, 0.03h), saturate(_FaceFlushAmount) * 0.52h);
+
+                half luma = dot(rgb, half3(0.299h, 0.587h, 0.114h));
+                half3 pallorColor = lerp(rgb, half3(luma, luma, luma), 0.65h) * half3(0.92h, 0.96h, 1.02h) + half3(0.04h, 0.05h, 0.06h);
+                rgb = lerp(rgb, pallorColor, saturate(_FacePallorAmount) * 0.58h);
+
+                half3 lipCyanTarget = half3(0.48h, 0.46h, 0.82h);
+                rgb = lerp(rgb, rgb * lipCyanTarget + half3(0.02h, 0.01h, 0.10h), saturate(_LipCyanosisAmount) * 0.42h);
 
                 // Diagonal whip mark welts
                 float stripeCoord = frac((uv.x * 1.35 + uv.y * 0.85) * 4.5);

@@ -149,7 +149,17 @@ namespace BDSMGame.Editor
             new SpriteSpec("Finger", 12, 34, new Color(0.96f, 0.84f, 0.78f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.88f)),
             new SpriteSpec("Thigh", 74, 204, new Color(0.95f, 0.81f, 0.75f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.90f)),
             new SpriteSpec("Shin", 58, 196, new Color(0.95f, 0.82f, 0.76f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.90f)),
-            new SpriteSpec("Foot", 48, 72, new Color(0.96f, 0.83f, 0.77f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.85f))
+            new SpriteSpec("Foot", 48, 72, new Color(0.96f, 0.83f, 0.77f), new Color(0.35f, 0.24f, 0.22f), true, new Vector2(0.5f, 0.85f)),
+            new SpriteSpec("Brow", 28, 10, new Color(0.20f, 0.14f, 0.22f), new Color(0.08f, 0.05f, 0.10f), true),
+            new SpriteSpec("EyeWhite", 28, 18, new Color(0.98f, 0.97f, 0.98f), new Color(0.28f, 0.20f, 0.24f), false),
+            new SpriteSpec("Pupil", 14, 14, new Color(0.18f, 0.14f, 0.30f), new Color(0.06f, 0.05f, 0.12f), false),
+            new SpriteSpec("EyeHighlight", 10, 10, new Color(1.0f, 1.0f, 1.0f), new Color(1.0f, 1.0f, 1.0f), false),
+            new SpriteSpec("Eyelid", 30, 14, new Color(0.95f, 0.82f, 0.77f), new Color(0.22f, 0.14f, 0.18f), false),
+            new SpriteSpec("FaceFlush", 84, 34, new Color(0.96f, 0.36f, 0.44f), new Color(0.96f, 0.36f, 0.44f), false),
+            new SpriteSpec("MouthInterior", 28, 20, new Color(0.45f, 0.12f, 0.18f), new Color(0.26f, 0.07f, 0.11f), false),
+            new SpriteSpec("Tongue", 20, 22, new Color(0.92f, 0.44f, 0.50f), new Color(0.62f, 0.22f, 0.28f), true, new Vector2(0.5f, 0.85f)),
+            new SpriteSpec("Lip", 30, 10, new Color(0.88f, 0.42f, 0.48f), new Color(0.56f, 0.22f, 0.28f), true),
+            new SpriteSpec("Jaw", 48, 24, new Color(0.97f, 0.85f, 0.80f), new Color(0.45f, 0.30f, 0.28f), false)
         };
 
         private static AudioSpec[] GetPlaceholderAudioSpecs() => new[]
@@ -405,7 +415,8 @@ namespace BDSMGame.Editor
                 Transform neck = CreateZoneNode(torso, "Neck", new Vector3(0f, 1.10f, 0f), BodyZone.Neck, new Vector2(0.45f, 0.45f), false);
                 Transform head = CreatePart(neck, "Head", new Vector3(0f, 0.65f, 0f), 0f, sprites["Head"], 18, BodyZone.Head, new Vector2(1.05f, 1.25f), true);
                 CreateSpriteOnly(head, "Hair", new Vector3(0f, 0.08f, 0f), sprites["Hair"], 16);
-                CreatePart(head, "FaceBase", new Vector3(0f, -0.02f, 0f), 0f, sprites["FaceBase"], 20, BodyZone.Face, new Vector2(0.90f, 1.05f), true);
+                Transform faceBase = CreatePart(head, "FaceBase", new Vector3(0f, -0.02f, 0f), 0f, sprites["FaceBase"], 20, BodyZone.Face, new Vector2(0.90f, 1.05f), true);
+                CreateArticulatedFace(faceBase, sprites);
                 CreateZoneNode(head, "EyesZone", new Vector3(0f, 0.08f, 0f), BodyZone.Eyes, new Vector2(0.65f, 0.24f), false);
                 CreateZoneNode(head, "MouthZone", new Vector3(0f, -0.24f, 0f), BodyZone.Mouth, new Vector2(0.38f, 0.22f), false);
                 CreateChild(head, "HeadVfxAnchor", new Vector3(0f, 0.35f, 0f));
@@ -477,6 +488,7 @@ namespace BDSMGame.Editor
             eventSystemGo.AddComponent<InputSystemUIInputModule>();
 
             var systemsGo = new GameObject("GameSystems");
+            var facialRig = systemsGo.AddComponent<FacialRigController>();
             var garment = systemsGo.AddComponent<GarmentVisualController>();
             var vfx = systemsGo.AddComponent<AdultVfxController>();
             var audio = systemsGo.AddComponent<DynamicAudioController>();
@@ -490,11 +502,12 @@ namespace BDSMGame.Editor
                 : null;
             if (poseInstance != null)
             {
+                facialRig.BindRig(poseInstance);
                 garment.BindRig(poseInstance.transform);
                 vfx.BindRig(poseInstance.transform);
             }
 
-            bootstrap.ConfigureSceneReferences(rig, boneDriver, garment, vfx, audio, toyTool, hud, profile, poseInstance);
+            bootstrap.ConfigureSceneReferences(rig, boneDriver, garment, vfx, audio, toyTool, hud, profile, poseInstance, facialRig);
             poseRig.Configure(bootstrap, poseEntries, poseInstance);
 
             EditorSceneManager.SaveScene(scene, SceneAssetPath);
@@ -522,6 +535,31 @@ namespace BDSMGame.Editor
             Transform tr = CreateChild(parent, name, localPos);
             AttachHitbox(tr.gameObject, zone, size, circle);
             return tr;
+        }
+
+        private static void CreateArticulatedFace(Transform faceBase, Dictionary<string, Sprite> sprites)
+        {
+            CreateSpriteOnly(faceBase, "Jaw", new Vector3(0f, -0.36f, 0f), sprites["Jaw"], 20);
+            CreateSpriteOnly(faceBase, "FaceFlushOverlay", new Vector3(0f, -0.02f, 0f), sprites["FaceFlush"], 21);
+
+            for (int s = 0; s < 2; s++)
+            {
+                bool isLeft = s == 0;
+                string side = isLeft ? "L" : "R";
+                float x = isLeft ? -0.20f : 0.20f;
+
+                Transform eyeWhite = CreateSpriteOnly(faceBase, "EyeWhite" + side, new Vector3(x, 0.12f, 0f), sprites["EyeWhite"], 22);
+                Transform pupil = CreateSpriteOnly(eyeWhite, "Pupil" + side, Vector3.zero, sprites["Pupil"], 23);
+                CreateSpriteOnly(pupil, "EyeHighlight" + side, new Vector3(0.025f, 0.025f, 0f), sprites["EyeHighlight"], 24);
+                CreateSpriteOnly(faceBase, "Eyelid" + side, new Vector3(x, 0.19f, 0f), sprites["Eyelid"], 25);
+                CreateSpriteOnly(faceBase, "Brow" + side, new Vector3(x, 0.27f, 0f), sprites["Brow"], 26);
+            }
+
+            Transform mouthRoot = CreateChild(faceBase, "MouthRoot", new Vector3(0f, -0.22f, 0f));
+            CreateSpriteOnly(mouthRoot, "MouthInterior", Vector3.zero, sprites["MouthInterior"], 22);
+            CreateSpriteOnly(mouthRoot, "Tongue", new Vector3(0f, -0.02f, 0f), sprites["Tongue"], 23);
+            CreateSpriteOnly(mouthRoot, "UpperLip", new Vector3(0f, 0.045f, 0f), sprites["Lip"], 24);
+            CreateSpriteOnly(mouthRoot, "LowerLip", new Vector3(0f, -0.045f, 0f), sprites["Lip"], 24);
         }
 
         private static void CreateArticulatedArm(Transform torso, bool isLeft, Vector3 ikHandWorld, Dictionary<string, Sprite> sprites)
