@@ -394,6 +394,10 @@ namespace BDSMGame.Tests.EditMode
                         Assert.That(driver.HandRightBone.Find(fingerName), Is.Not.Null, $"Missing {fingerName} under HandR on {path}");
                     }
 
+                    // Bind-pose Finger_Thumb tip must fan outward away from Finger_Middle (never crossing inward over palm center)
+                    AssertThumbFansOutward(driver.HandLeftBone, path, "HandL");
+                    AssertThumbFansOutward(driver.HandRightBone, path, "HandR");
+
                     driver.Apply(struggleOut, armsRestrained: false);
                     Quaternion elbowLStruggle = driver.ElbowLeftBone.localRotation;
                     Quaternion kneeLStruggle = driver.KneeLeftBone.localRotation;
@@ -416,6 +420,17 @@ namespace BDSMGame.Tests.EditMode
                     Object.DestroyImmediate(instance);
                 }
             }
+        }
+
+        private static void AssertThumbFansOutward(Transform hand, string prefabPath, string handLabel)
+        {
+            Transform thumb = hand.Find("Finger_Thumb");
+            Transform middle = hand.Find("Finger_Middle");
+            Vector3 thumbBase = thumb.localPosition;
+            Vector3 thumbTip = thumbBase + (thumb.localRotation * (Vector3.down * 0.3f));
+            float baseDistX = Mathf.Abs(thumbBase.x - middle.localPosition.x);
+            float tipDistX = Mathf.Abs(thumbTip.x - middle.localPosition.x);
+            Assert.That(tipDistX, Is.GreaterThan(baseDistX), $"{handLabel} Finger_Thumb tip should fan outward away from Finger_Middle on {prefabPath}");
         }
 
         private static Vector2 ReconstructEndEffector(Vector2 root, float upperLen, float lowerLen, float upperDeg, float elbowLocalDeg)

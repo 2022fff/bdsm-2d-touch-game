@@ -541,11 +541,11 @@ namespace BDSMGame.Editor
 
             (string name, Vector3 pos, float rotZ, Vector3 scale)[] fingers =
             {
-                ("Finger_Thumb",  new Vector3(-sign * 0.18f, -0.12f, 0f),  sign * 42f, new Vector3(0.95f, 0.80f, 1f)),
-                ("Finger_Index",  new Vector3(-sign * 0.13f, -0.34f, 0f),  sign * 10f, new Vector3(0.85f, 0.96f, 1f)),
+                ("Finger_Thumb",  new Vector3(-sign * 0.18f, -0.12f, 0f), -sign * 42f, new Vector3(0.95f, 0.80f, 1f)),
+                ("Finger_Index",  new Vector3(-sign * 0.13f, -0.34f, 0f), -sign * 10f, new Vector3(0.85f, 0.96f, 1f)),
                 ("Finger_Middle", new Vector3(-sign * 0.04f, -0.37f, 0f),  0f,         new Vector3(0.85f, 1.05f, 1f)),
-                ("Finger_Ring",   new Vector3( sign * 0.05f, -0.36f, 0f), -sign * 9f,  new Vector3(0.82f, 0.96f, 1f)),
-                ("Finger_Pinky",  new Vector3( sign * 0.14f, -0.31f, 0f), -sign * 18f, new Vector3(0.76f, 0.78f, 1f))
+                ("Finger_Ring",   new Vector3( sign * 0.05f, -0.36f, 0f),  sign * 9f,  new Vector3(0.82f, 0.96f, 1f)),
+                ("Finger_Pinky",  new Vector3( sign * 0.14f, -0.31f, 0f),  sign * 18f, new Vector3(0.76f, 0.78f, 1f))
             };
             for (int i = 0; i < fingers.Length; i++)
             {
