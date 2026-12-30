@@ -376,16 +376,16 @@ namespace BDSMGame.Tests.EditMode
             bootstrap.MaskSystem.OnInsertionReflex += (_, _) => insertionReflexCount++;
             bootstrap.MaskSystem.OnMucusStrandSnapped += () => mucusSnapCount++;
 
-            Slider halfOffSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true)
-                .FirstOrDefault(s => s.gameObject.name == "Slider_Mask Half-Off");
-            Assert.That(halfOffSlider, Is.Not.Null, "HUD must expose a Mask Half-Off slider.");
+            Slider halfOffSlider = bootstrap.Hud.MaskHalfOffSlider;
+            Assert.That(halfOffSlider, Is.Not.Null, "HUD must expose a MaskHalfOffSlider.");
+            Assert.That(halfOffSlider.gameObject.name, Is.EqualTo("Slider_マスク半脱ぎ"));
             Assert.That(halfOffSlider.minValue, Is.EqualTo(0f).Within(0.0001f));
             Assert.That(halfOffSlider.maxValue, Is.EqualTo(1f).Within(0.0001f));
 
             Button nextMaskBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true)
-                .FirstOrDefault(b => b.gameObject.name == "Btn_Next >");
+                .FirstOrDefault(b => b.gameObject.name == "Btn_マスク変更 >");
             Button unequipMaskBtn = bootstrap.Hud.GetComponentsInChildren<Button>(true)
-                .FirstOrDefault(b => b.gameObject.name == "Btn_Unequip");
+                .FirstOrDefault(b => b.gameObject.name == "Btn_マスクを外す");
             Assert.That(nextMaskBtn, Is.Not.Null);
             Assert.That(unequipMaskBtn, Is.Not.Null);
 
@@ -426,6 +426,124 @@ namespace BDSMGame.Tests.EditMode
 
             Assert.That(bootstrap.MaskSystem.ActiveMask, Is.Null);
             Assert.That(mucusSnapCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void GameHudController_UsesJapaneseLabels_AndResolvesFontCleanly()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+            bootstrap.StepFrame(0.016f, 0.016f, edgeLockEnabled: false, reviveRequested: false);
+
+            Text[] allTexts = bootstrap.Hud.GetComponentsInChildren<Text>(true);
+            Assert.That(allTexts.Length, Is.GreaterThan(20));
+
+            foreach (Text txt in allTexts)
+            {
+                Assert.That(txt.font, Is.Not.Null, $"Text '{txt.text}' must have a resolved non-null font.");
+            }
+
+            string[] labels = allTexts.Select(t => t.text).ToArray();
+            string[] requiredJapaneseSnippets =
+            {
+                "X字拘束",
+                "拘束椅子",
+                "立ち拘束",
+                "自由立ち",
+                "UI非表示 (Tab)",
+                "UI表示 (Tab)",
+                "マスク半脱ぎ",
+                "寸止めロック",
+                "表情手動操作",
+                "カーソル視線追従",
+                "体を拭く",
+                "マスクを拭く",
+                "スーツを拭く",
+                "顔のほてり",
+                "顔の青ざめ"
+            };
+
+            foreach (string snippet in requiredJapaneseSnippets)
+            {
+                Assert.That(
+                    labels.Any(l => l != null && l.Contains(snippet)),
+                    Is.True,
+                    $"Expected Japanese HUD label containing '{snippet}'.");
+            }
+
+            string[] forbiddenEnglishLeftovers =
+            {
+                "Mask Selector",
+                "Mask Aperture & Interior",
+                "Suit & Material",
+                "Accessories & Restraints",
+                "Toys",
+                "3-Point Rotors",
+                "Insertion Piston",
+                "Residue",
+                "Physiology",
+                "Hide HUD (Tab)",
+                "Show HUD (Tab)",
+                "Mask & Dress-Up [Toggle]",
+                "Toys, Residue & Phys [Toggle]"
+            };
+
+            foreach (string leftover in forbiddenEnglishLeftovers)
+            {
+                Assert.That(
+                    labels.Any(l => l == leftover),
+                    Is.False,
+                    $"Found leftover English-only HUD text: '{leftover}'.");
+            }
+
+            MaskItemData kigurumi = bootstrap.MaskCatalog.First(m => m.SubType == MaskSubType.KigurumiRealistic);
+            bootstrap.MaskSystem.EquipMask(kigurumi, animate: false);
+            bootstrap.StepFrame(0.016f, 0.032f, edgeLockEnabled: false, reviveRequested: false);
+            Assert.That(
+                allTexts.Any(t => t.text != null && t.text.Contains("Kigurumi（リアル造形）")),
+                Is.True,
+                "Active mask label should display localized Japanese mask name.");
+        }
+
+        [Test]
+        public void GameHudController_FacialManualSliders_UpdateBootstrapFacialRigOutput()
+        {
+            GameBootstrap bootstrap = CreateWiredBootstrap();
+
+            Toggle overrideToggle = bootstrap.Hud.GetComponentsInChildren<Toggle>(true)
+                .FirstOrDefault(t => t.gameObject.name == "Toggle_表情手動操作 ON/OFF");
+            Toggle gazeToggle = bootstrap.Hud.GetComponentsInChildren<Toggle>(true)
+                .FirstOrDefault(t => t.gameObject.name == "Toggle_カーソル視線追従");
+            Slider mouthOpenSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true)
+                .FirstOrDefault(s => s.gameObject.name == "Slider_口の開き");
+            Slider mouthWidthSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true)
+                .FirstOrDefault(s => s.gameObject.name == "Slider_口の横幅/すぼめ");
+            Slider tongueOutSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true)
+                .FirstOrDefault(s => s.gameObject.name == "Slider_舌出し");
+            Slider eyelidSlider = bootstrap.Hud.GetComponentsInChildren<Slider>(true)
+                .FirstOrDefault(s => s.gameObject.name == "Slider_まぶた開度");
+
+            Assert.That(overrideToggle, Is.Not.Null, "Facial override toggle must exist.");
+            Assert.That(gazeToggle, Is.Not.Null, "Cursor gaze follow toggle must exist.");
+            Assert.That(mouthOpenSlider, Is.Not.Null, "Mouth open slider must exist.");
+            Assert.That(mouthWidthSlider, Is.Not.Null, "Mouth width/pucker slider must exist.");
+            Assert.That(tongueOutSlider, Is.Not.Null, "Tongue out slider must exist.");
+            Assert.That(eyelidSlider, Is.Not.Null, "Eyelid open slider must exist.");
+
+            overrideToggle.isOn = true;
+            gazeToggle.isOn = false;
+            mouthOpenSlider.value = 0.82f;
+            mouthWidthSlider.value = -0.85f;
+            tongueOutSlider.value = 0.68f;
+            eyelidSlider.value = 0.45f;
+
+            bootstrap.StepFrame(0.016f, 0.5f, edgeLockEnabled: false, reviveRequested: false);
+
+            Assert.That(bootstrap.FacialManualOverride.Enabled, Is.True);
+            Assert.That(bootstrap.FacialManualOverride.CursorGazeFollow, Is.False);
+            Assert.That(bootstrap.LastFacialOutput.MouthOpen, Is.EqualTo(0.82f).Within(0.001f));
+            Assert.That(bootstrap.LastFacialOutput.MouthWidth, Is.EqualTo(-0.85f).Within(0.001f));
+            Assert.That(bootstrap.LastFacialOutput.TongueOut, Is.EqualTo(0.68f).Within(0.001f));
+            Assert.That(bootstrap.LastFacialOutput.EyelidOpen, Is.EqualTo(0.45f).Within(0.001f));
         }
     }
 }

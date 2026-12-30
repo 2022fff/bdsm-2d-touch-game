@@ -1,4 +1,6 @@
 using System;
+using BDSMGame.Core.Animation;
+using BDSMGame.Core.Audio;
 using BDSMGame.Core.Equipment;
 using BDSMGame.Core.Physiology;
 using BDSMGame.Core.Poses;
@@ -38,6 +40,8 @@ namespace BDSMGame.Runtime.UI
         private MeterUi _breathMeter;
         private MeterUi _airflowMeter;
         private MeterUi _asphyxMeter;
+        private MeterUi _faceFlushMeter;
+        private MeterUi _facePallorMeter;
 
         private int _maskIndex = -1;
         private Color _maskBaseColor = new Color(0.10f, 0.10f, 0.12f, 1f);
@@ -52,11 +56,19 @@ namespace BDSMGame.Runtime.UI
         private bool _autoPiston = true;
         private readonly float[] _rotorIntensities = { 0.6f, 0.6f, 0.6f };
 
+        private bool _facialOverrideEnabled;
+        private bool _cursorGazeFollow = true;
+        private float _manualMouthOpen = 0.25f;
+        private float _manualMouthWidth;
+        private float _manualTongueOut;
+        private float _manualEyelidOpen = 1f;
+
         public event Action<PoseId> OnPoseRequested;
 
         public bool IsHudVisible { get; private set; } = true;
         public string CurrentBeggingSubtitle { get; private set; } = string.Empty;
         public bool IsBeggingSubtitleVisible => _subtitleBanner != null && _subtitleBanner.activeSelf;
+        public Slider MaskHalfOffSlider { get; private set; }
 
         private struct MeterUi
         {
@@ -114,10 +126,17 @@ namespace BDSMGame.Runtime.UI
             SetMeter(_airflowMeter, snap.AirflowCapacity, $"{snap.AirflowCapacity * 100f:0}%");
             SetMeter(_asphyxMeter, snap.Asphyxiation / 100f, $"{snap.Asphyxiation:0}%");
 
+            FacialRigOutput facial = _bootstrap != null ? _bootstrap.LastFacialOutput : default;
+            SetMeter(_faceFlushMeter, facial.FaceFlush, $"{facial.FaceFlush * 100f:0}%");
+            SetMeter(_facePallorMeter, facial.FacePallor, $"{facial.FacePallor * 100f:0}%");
+
             if (_stateLabel != null)
             {
-                string beg = snap.IsBegging ? " [BEGGING]" : string.Empty;
-                _stateLabel.text = $"{snap.ArousalState} | {snap.ConsciousnessState}{beg}";
+                BreathAudioState breathState = _bootstrap?.Audio != null
+                    ? _bootstrap.Audio.CurrentRoutingState.ActiveBreathState
+                    : AudioRoutingLogic.ResolveBreathAudioState(in snap);
+                string beg = snap.IsBegging ? " [懇願中]" : string.Empty;
+                _stateLabel.text = $"状態: {FormatArousalState(snap.ArousalState)} / 意識: {FormatConsciousnessState(snap.ConsciousnessState)}{beg}\n呼吸音: {FormatBreathAudioState(breathState)}";
             }
 
             RefreshMaskLabel();
@@ -134,7 +153,7 @@ namespace BDSMGame.Runtime.UI
                 float sRes = Mathf.Max(
                     r.GetTotalResidue(ResidueTarget.Suit, ResidueKind.Sweat),
                     r.GetTotalResidue(ResidueTarget.Suit, ResidueKind.LoveJuice));
-                _residueLabel.text = $"Body Sw:{bSw:0.00} Mu:{bMu:0.00} LJ:{bLj:0.00}\nMask:{mRes:0.00}  Suit:{sRes:0.00}";
+                _residueLabel.text = $"体 汗:{bSw * 100f:0}% 粘液:{bMu * 100f:0}% 愛液:{bLj * 100f:0}%\nマスク:{mRes * 100f:0}%  スーツ:{sRes * 100f:0}%";
             }
         }
 
@@ -146,6 +165,14 @@ namespace BDSMGame.Runtime.UI
             }
         }
 
+        private static Font ResolveUiFont()
+        {
+            Font jp = Font.CreateDynamicFontFromOSFont(
+                new[] { "Yu Gothic UI", "Meiryo", "MS Gothic", "Arial" }, 14);
+            if (jp != null) return jp;
+            return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        }
+
         private void EnsureUiBuilt()
         {
             if (_built)
@@ -154,11 +181,7 @@ namespace BDSMGame.Runtime.UI
             }
 
             _built = true;
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_font == null)
-            {
-                _font = Font.CreateDynamicFontFromOSFont("Arial", 14);
-            }
+            _font = ResolveUiFont();
 
             var canvasGo = new GameObject("HUDCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasGo.transform.SetParent(transform, false);
@@ -179,13 +202,13 @@ namespace BDSMGame.Runtime.UI
             BuildRightPanel(_hudContentRoot.GetComponent<RectTransform>());
             BuildSubtitleBanner(rootRect);
 
-            RectTransform showBtnRect = CreateRect(rootRect, "ShowHudButton", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-150f, -44f), new Vector2(-10f, -10f));
+            RectTransform showBtnRect = CreateRect(rootRect, "ShowHudButton", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-160f, -44f), new Vector2(-10f, -10f));
             _showHudFloatingButton = showBtnRect.gameObject;
             var showImg = _showHudFloatingButton.AddComponent<Image>();
             showImg.color = PanelBg;
             var showBtn = _showHudFloatingButton.AddComponent<Button>();
             showBtn.onClick.AddListener(() => SetHudVisible(true));
-            CreateText(showBtnRect, "Show HUD (Tab)", 13, TextAnchor.MiddleCenter);
+            CreateText(showBtnRect, "UI表示 (Tab)", 13, TextAnchor.MiddleCenter);
             _showHudFloatingButton.SetActive(false);
         }
 
@@ -199,160 +222,158 @@ namespace BDSMGame.Runtime.UI
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
 
-            AddButton(bar, "X-Frame", () => OnPoseRequested?.Invoke(PoseId.XFrameRestraint));
-            AddButton(bar, "Chair", () => OnPoseRequested?.Invoke(PoseId.ChairSpread));
-            AddButton(bar, "Standing", () => OnPoseRequested?.Invoke(PoseId.StandingRestraint));
-            AddButton(bar, "Free", () => OnPoseRequested?.Invoke(PoseId.FreeStanding));
+            AddButton(bar, "X字拘束", () => OnPoseRequested?.Invoke(PoseId.XFrameRestraint));
+            AddButton(bar, "拘束椅子", () => OnPoseRequested?.Invoke(PoseId.ChairSpread));
+            AddButton(bar, "立ち拘束", () => OnPoseRequested?.Invoke(PoseId.StandingRestraint));
+            AddButton(bar, "自由立ち", () => OnPoseRequested?.Invoke(PoseId.FreeStanding));
 
-            AddButton(bar, "Cam:Full", () => _bootstrap?.CameraRig?.ApplyPreset(CameraPreset.Full));
-            AddButton(bar, "Cam:Face", () => _bootstrap?.CameraRig?.ApplyPreset(CameraPreset.Face));
-            AddButton(bar, "Cam:Chest", () => _bootstrap?.CameraRig?.ApplyPreset(CameraPreset.Chest));
-            AddButton(bar, "Cam:Lower", () => _bootstrap?.CameraRig?.ApplyPreset(CameraPreset.Lower));
+            AddButton(bar, "全身", () => _bootstrap?.CameraRig?.ApplyPreset(CameraPreset.Full));
+            AddButton(bar, "顔", () => _bootstrap?.CameraRig?.ApplyPreset(CameraPreset.Face));
+            AddButton(bar, "胸", () => _bootstrap?.CameraRig?.ApplyPreset(CameraPreset.Chest));
+            AddButton(bar, "下半身", () => _bootstrap?.CameraRig?.ApplyPreset(CameraPreset.Lower));
 
-            AddButton(bar, "Hide HUD (Tab)", () => SetHudVisible(false));
+            AddButton(bar, "UI非表示 (Tab)", () => SetHudVisible(false));
         }
 
         private void BuildLeftPanel(RectTransform parent)
         {
-            RectTransform container = CreatePanel(parent, "LeftPanel", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(8f, 10f), new Vector2(340f, -54f), PanelBg);
+            RectTransform container = CreatePanel(parent, "LeftPanel", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(8f, 10f), new Vector2(348f, -54f), PanelBg);
             RectTransform header = CreatePanel(container, "LeftHeader", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -32f), Vector2.zero, SectionBg);
-            AddButton(header, "Mask & Dress-Up [Toggle]", () => _leftBody.SetActive(!_leftBody.activeSelf), fillParent: true);
+            AddButton(header, "マスク・着せ替え [開閉]", () => _leftBody.SetActive(!_leftBody.activeSelf), fillParent: true);
 
             RectTransform content = CreateScrollColumn(container, "LeftScroll", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(4f, 4f), new Vector2(-4f, -36f), out _leftBody);
 
-            AddHeader(content, "Mask Selector");
-            _maskLabel = AddLabel(content, "Mask: None");
+            AddHeader(content, "マスク・内側ギミック");
+            _maskLabel = AddLabel(content, "マスク: なし");
             RectTransform maskRow = CreateRow(content, 26f);
-            AddButton(maskRow, "< Prev", () => CycleMask(-1));
-            AddButton(maskRow, "Next >", () => CycleMask(1));
-            AddButton(maskRow, "Unequip", () => { _maskIndex = -1; _bootstrap?.MaskSystem?.UnequipMask(animate: true); RefreshMaskLabel(); });
-            AddSlider(content, "Mask Half-Off", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetDragProgress(EquipSlot.HoodMask, v));
+            AddButton(maskRow, "< 前", () => CycleMask(-1));
+            AddButton(maskRow, "マスク変更 >", () => CycleMask(1));
+            AddButton(maskRow, "マスクを外す", () => { _maskIndex = -1; _bootstrap?.MaskSystem?.UnequipMask(animate: true); RefreshMaskLabel(); });
+            MaskHalfOffSlider = AddSlider(content, "マスク半脱ぎ", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetDragProgress(EquipSlot.HoodMask, v));
 
             RectTransform maskColors = CreateRow(content, 24f);
-            AddButton(maskColors, "Blk", () => ApplyMaskColor(new Color(0.10f, 0.10f, 0.12f, 1f)));
-            AddButton(maskColors, "Red", () => ApplyMaskColor(new Color(0.68f, 0.10f, 0.18f, 1f)));
-            AddButton(maskColors, "Wht", () => ApplyMaskColor(new Color(0.92f, 0.92f, 0.95f, 1f)));
-            AddButton(maskColors, "Pnk", () => ApplyMaskColor(new Color(0.88f, 0.45f, 0.65f, 1f)));
-            AddButton(maskColors, "Skn", () => ApplyMaskColor(new Color(0.95f, 0.80f, 0.72f, 1f)));
+            AddButton(maskColors, "黒", () => ApplyMaskColor(new Color(0.10f, 0.10f, 0.12f, 1f)));
+            AddButton(maskColors, "赤", () => ApplyMaskColor(new Color(0.68f, 0.10f, 0.18f, 1f)));
+            AddButton(maskColors, "白", () => ApplyMaskColor(new Color(0.92f, 0.92f, 0.95f, 1f)));
+            AddButton(maskColors, "桃", () => ApplyMaskColor(new Color(0.88f, 0.45f, 0.65f, 1f)));
+            AddButton(maskColors, "肌", () => ApplyMaskColor(new Color(0.95f, 0.80f, 0.72f, 1f)));
 
-            AddSlider(content, "Mask Hue", 0f, 1f, 0f, h => ApplyMaskColor(Color.HSVToRGB(h, 0.75f, 0.85f)));
-            AddSlider(content, "Mask Gloss", 0f, 1f, _maskGloss, g => { _maskGloss = g; PushMaskColor(); });
-            AddSlider(content, "Mask Alpha", 0.2f, 1f, _maskAlpha, a => { _maskAlpha = a; PushMaskColor(); });
+            AddSlider(content, "マスク色相", 0f, 1f, 0f, h => ApplyMaskColor(Color.HSVToRGB(h, 0.75f, 0.85f)));
+            AddSlider(content, "マスクツヤ", 0f, 1f, _maskGloss, g => { _maskGloss = g; PushMaskColor(); });
+            AddSlider(content, "マスク不透明度", 0.2f, 1f, _maskAlpha, a => { _maskAlpha = a; PushMaskColor(); });
 
-            AddHeader(content, "Mask Aperture & Interior");
+            AddLabel(content, "口元開閉モード", 18f);
             RectTransform mouthModeRow = CreateRow(content, 24f);
-            AddButton(mouthModeRow, "Closed", () => _bootstrap?.MaskSystem?.SetMaskMouthApertureMode(MouthApertureMode.FixedClosed));
-            AddButton(mouthModeRow, "Openable", () => _bootstrap?.MaskSystem?.SetMaskMouthApertureMode(MouthApertureMode.Openable));
-            AddButton(mouthModeRow, "Open", () => _bootstrap?.MaskSystem?.SetMaskMouthApertureMode(MouthApertureMode.FixedOpen));
-            AddSlider(content, "Mouth Open", 0f, 1f, 0f, v => _bootstrap?.MaskSystem?.SetMouthApertureOpen(v));
+            AddButton(mouthModeRow, "固定密閉", () => _bootstrap?.MaskSystem?.SetMaskMouthApertureMode(MouthApertureMode.FixedClosed));
+            AddButton(mouthModeRow, "開閉可能", () => _bootstrap?.MaskSystem?.SetMaskMouthApertureMode(MouthApertureMode.Openable));
+            AddButton(mouthModeRow, "固定開口", () => _bootstrap?.MaskSystem?.SetMaskMouthApertureMode(MouthApertureMode.FixedOpen));
+            AddSlider(content, "口元開度", 0f, 1f, 0f, v => _bootstrap?.MaskSystem?.SetMouthApertureOpen(v));
 
-            AddToggle(content, "Vision Peephole", true, v => _bootstrap?.MaskSystem?.SetVisionPeepholeEnabled(v));
+            AddToggle(content, "視界孔（目出し）", true, v => _bootstrap?.MaskSystem?.SetVisionPeepholeEnabled(v));
 
+            AddLabel(content, "鼻パーツ", 18f);
             RectTransform nasalRow = CreateRow(content, 24f);
-            AddButton(nasalRow, "N:None", () => _bootstrap?.MaskSystem?.SetInteriorNasal(MaskNasalAttachment.None, _tubeRouting));
-            AddButton(nasalRow, "N:Tube", () => _bootstrap?.MaskSystem?.SetInteriorNasal(MaskNasalAttachment.NasalBreathingTube, _tubeRouting));
-            AddButton(nasalRow, "N:Plug", () => _bootstrap?.MaskSystem?.SetInteriorNasal(MaskNasalAttachment.NasalPlug, _tubeRouting));
+            AddButton(nasalRow, "なし", () => _bootstrap?.MaskSystem?.SetInteriorNasal(MaskNasalAttachment.None, _tubeRouting));
+            AddButton(nasalRow, "鼻チューブ", () => _bootstrap?.MaskSystem?.SetInteriorNasal(MaskNasalAttachment.NasalBreathingTube, _tubeRouting));
+            AddButton(nasalRow, "鼻栓", () => _bootstrap?.MaskSystem?.SetInteriorNasal(MaskNasalAttachment.NasalPlug, _tubeRouting));
 
-            RectTransform mouthIntRow = CreateRow(content, 24f);
-            AddButton(mouthIntRow, "M:None", () => _bootstrap?.MaskSystem?.SetInteriorMouth(MaskMouthInteriorAttachment.None, _tubeRouting));
-            AddButton(mouthIntRow, "M:Piece", () => _bootstrap?.MaskSystem?.SetInteriorMouth(MaskMouthInteriorAttachment.BreathingMouthpiece, _tubeRouting));
-            AddButton(mouthIntRow, "M:Dildo", () => _bootstrap?.MaskSystem?.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, _tubeRouting));
-            AddButton(mouthIntRow, "M:Gag", () => _bootstrap?.MaskSystem?.SetInteriorMouth(MaskMouthInteriorAttachment.BuiltInBallGag, _tubeRouting));
+            AddLabel(content, "口元内側", 18f);
+            RectTransform mouthIntRow1 = CreateRow(content, 24f);
+            AddButton(mouthIntRow1, "なし", () => _bootstrap?.MaskSystem?.SetInteriorMouth(MaskMouthInteriorAttachment.None, _tubeRouting));
+            AddButton(mouthIntRow1, "呼吸マウスピース", () => _bootstrap?.MaskSystem?.SetInteriorMouth(MaskMouthInteriorAttachment.BreathingMouthpiece, _tubeRouting));
+            RectTransform mouthIntRow2 = CreateRow(content, 24f);
+            AddButton(mouthIntRow2, "インナーディルド", () => _bootstrap?.MaskSystem?.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, _tubeRouting));
+            AddButton(mouthIntRow2, "内蔵ボールギャグ", () => _bootstrap?.MaskSystem?.SetInteriorMouth(MaskMouthInteriorAttachment.BuiltInBallGag, _tubeRouting));
 
-            AddToggle(content, "External Tube Routing", true, ext =>
-            {
-                _tubeRouting = ext ? TubeRoutingMode.External : TubeRoutingMode.InternalOnly;
-                _bootstrap?.MaskSystem?.SetTubeRouting(true, _tubeRouting);
-                _bootstrap?.MaskSystem?.SetTubeRouting(false, _tubeRouting);
-            });
-            AddSlider(content, "Air Valve", 0f, 1f, 1f, v => _bootstrap?.MaskSystem?.SetAirValveOpen(v));
-            AddToggle(content, "Mask Lock", true, v => _bootstrap?.MaskSystem?.SetMaskLock(v));
-            AddToggle(content, "X-Ray Preview", false, v => _bootstrap?.MaskSystem?.SetXRayPreview(v));
+            AddLabel(content, "チューブ取り回し", 18f);
+            RectTransform routingRow = CreateRow(content, 24f);
+            AddButton(routingRow, "外部延長", () => SetTubeRouting(TubeRoutingMode.External));
+            AddButton(routingRow, "マスク内側完結", () => SetTubeRouting(TubeRoutingMode.InternalOnly));
 
-            AddHeader(content, "Suit & Material");
+            AddSlider(content, "呼吸バルブ開度", 0f, 1f, 1f, v => _bootstrap?.MaskSystem?.SetAirValveOpen(v));
+            AddToggle(content, "マスク施錠ロック", true, v => _bootstrap?.MaskSystem?.SetMaskLock(v));
+            AddToggle(content, "マスク透過 (X-Ray)", false, v => _bootstrap?.MaskSystem?.SetXRayPreview(v));
+
+            AddHeader(content, "スーツ・BDSM装備");
             RectTransform matRow = CreateRow(content, 24f);
-            AddButton(matRow, "Latex", () => _bootstrap?.Equipment?.SetSuitMaterial(SuitMaterialType.Latex));
+            AddButton(matRow, "ラバー", () => _bootstrap?.Equipment?.SetSuitMaterial(SuitMaterialType.Latex));
             AddButton(matRow, "Zentai", () => _bootstrap?.Equipment?.SetSuitMaterial(SuitMaterialType.Zentai));
             AddButton(matRow, "PVC", () => _bootstrap?.Equipment?.SetSuitMaterial(SuitMaterialType.PvcEnamel));
-            AddButton(matRow, "Mesh", () => _bootstrap?.Equipment?.SetSuitMaterial(SuitMaterialType.Mesh));
-            AddButton(matRow, "Lthr", () => _bootstrap?.Equipment?.SetSuitMaterial(SuitMaterialType.Leather));
+            AddButton(matRow, "メッシュ", () => _bootstrap?.Equipment?.SetSuitMaterial(SuitMaterialType.Mesh));
+            AddButton(matRow, "レザー", () => _bootstrap?.Equipment?.SetSuitMaterial(SuitMaterialType.Leather));
 
             RectTransform suitColors = CreateRow(content, 24f);
-            AddButton(suitColors, "Blk", () => ApplySuitColor(new Color(0.10f, 0.10f, 0.12f, 1f)));
-            AddButton(suitColors, "Red", () => ApplySuitColor(new Color(0.65f, 0.10f, 0.16f, 1f)));
-            AddButton(suitColors, "Wht", () => ApplySuitColor(new Color(0.92f, 0.92f, 0.95f, 1f)));
-            AddButton(suitColors, "Nvy", () => ApplySuitColor(new Color(0.12f, 0.16f, 0.34f, 1f)));
+            AddButton(suitColors, "黒", () => ApplySuitColor(new Color(0.10f, 0.10f, 0.12f, 1f)));
+            AddButton(suitColors, "赤", () => ApplySuitColor(new Color(0.65f, 0.10f, 0.16f, 1f)));
+            AddButton(suitColors, "白", () => ApplySuitColor(new Color(0.92f, 0.92f, 0.95f, 1f)));
+            AddButton(suitColors, "紺", () => ApplySuitColor(new Color(0.12f, 0.16f, 0.34f, 1f)));
 
-            AddSlider(content, "Suit Hue", 0f, 1f, 0f, h => ApplySuitColor(Color.HSVToRGB(h, 0.75f, 0.85f)));
-            AddSlider(content, "Suit Gloss", 0f, 1f, _suitGloss, g => { _suitGloss = g; PushSuitColor(); });
-            AddSlider(content, "Suit Sheer", 0.2f, 1f, _suitAlpha, a => { _suitAlpha = a; PushSuitColor(); });
-            AddSlider(content, "Chest Zipper", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetChestZipper(v));
+            AddSlider(content, "スーツ色相", 0f, 1f, 0f, h => ApplySuitColor(Color.HSVToRGB(h, 0.75f, 0.85f)));
+            AddSlider(content, "スーツツヤ", 0f, 1f, _suitGloss, g => { _suitGloss = g; PushSuitColor(); });
+            AddSlider(content, "透け度", 0.2f, 1f, _suitAlpha, a => { _suitAlpha = a; PushSuitColor(); });
+            AddSlider(content, "胸ジッパー", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetChestZipper(v));
 
+            AddLabel(content, "股間仕様", 18f);
             RectTransform crotchRow = CreateRow(content, 24f);
-            AddButton(crotchRow, "Zipper", () => _bootstrap?.Equipment?.SetSuitCrotchStyle(CrotchStyle.Zipper));
-            AddButton(crotchRow, "Sheath", () => _bootstrap?.Equipment?.SetSuitCrotchStyle(CrotchStyle.CondomSheath));
-            AddButton(crotchRow, "Solid", () => _bootstrap?.Equipment?.SetSuitCrotchStyle(CrotchStyle.SeamlessSolid));
-            AddSlider(content, "Crotch Zipper", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetCrotchZipper(v));
+            AddButton(crotchRow, "ジッパー", () => _bootstrap?.Equipment?.SetSuitCrotchStyle(CrotchStyle.Zipper));
+            AddButton(crotchRow, "コンドーム状", () => _bootstrap?.Equipment?.SetSuitCrotchStyle(CrotchStyle.CondomSheath));
+            AddButton(crotchRow, "なにもない（密閉）", () => _bootstrap?.Equipment?.SetSuitCrotchStyle(CrotchStyle.SeamlessSolid));
+            AddSlider(content, "股間ジッパー", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetCrotchZipper(v));
 
             RectTransform suitEquipRow = CreateRow(content, 24f);
-            AddButton(suitEquipRow, "Equip Suit", () => _bootstrap?.Equipment?.Equip(EquipSlot.BaseSuit, _bootstrap.GetDefaultOutfit(EquipSlot.BaseSuit), animate: true));
-            AddButton(suitEquipRow, "Unequip Suit", () => _bootstrap?.Equipment?.Unequip(EquipSlot.BaseSuit, animate: true));
-            AddSlider(content, "Suit Half-Off", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetDragProgress(EquipSlot.BaseSuit, v));
+            AddButton(suitEquipRow, "スーツ着用", () => _bootstrap?.Equipment?.Equip(EquipSlot.BaseSuit, _bootstrap.GetDefaultOutfit(EquipSlot.BaseSuit), animate: true));
+            AddButton(suitEquipRow, "スーツ脱衣", () => _bootstrap?.Equipment?.Unequip(EquipSlot.BaseSuit, animate: true));
+            AddSlider(content, "スーツ半脱ぎ", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetDragProgress(EquipSlot.BaseSuit, v));
 
-            AddHeader(content, "Accessories & Restraints");
-            AddSlotToggle(content, "Outer Gear", EquipSlot.OuterGear);
-            AddSlotToggle(content, "Collar", EquipSlot.Collar);
-            AddSlotToggle(content, "Eyes (Blindfold)", EquipSlot.Eyes);
-            AddSlotToggle(content, "Mouth External", EquipSlot.MouthExternal);
-            AddSlotToggle(content, "Limb Wear", EquipSlot.LimbWear);
-            AddSlotToggle(content, "Restraints", EquipSlot.Restraints);
+            AddSlotToggle(content, "ハーネス", EquipSlot.OuterGear);
+            AddSlotToggle(content, "首輪", EquipSlot.Collar);
+            AddSlotToggle(content, "目隠し", EquipSlot.Eyes);
+            AddSlotToggle(content, "外部口枷", EquipSlot.MouthExternal);
+            AddSlotToggle(content, "グローブ・ソックス", EquipSlot.LimbWear);
+            AddSlotToggle(content, "手枷・拘束具", EquipSlot.Restraints);
         }
 
         private void BuildRightPanel(RectTransform parent)
         {
-            RectTransform container = CreatePanel(parent, "RightPanel", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-340f, 10f), new Vector2(-8f, -54f), PanelBg);
+            RectTransform container = CreatePanel(parent, "RightPanel", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-348f, 10f), new Vector2(-8f, -54f), PanelBg);
             RectTransform header = CreatePanel(container, "RightHeader", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -32f), Vector2.zero, SectionBg);
-            AddButton(header, "Toys, Residue & Phys [Toggle]", () => _rightBody.SetActive(!_rightBody.activeSelf), fillParent: true);
+            AddButton(header, "玩具・表情・生理状態 [開閉]", () => _rightBody.SetActive(!_rightBody.activeSelf), fillParent: true);
 
             RectTransform content = CreateScrollColumn(container, "RightScroll", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(4f, 4f), new Vector2(-4f, -36f), out _rightBody);
 
-            AddHeader(content, "Toys");
+            AddHeader(content, "玩具");
             RectTransform toyRow1 = CreateRow(content, 24f);
-            AddButton(toyRow1, "Hand", () => SelectToyCategory(ToyCategory.BareHand));
-            AddButton(toyRow1, "Vibe", () => SelectToyCategory(ToyCategory.HandheldVibe));
-            AddButton(toyRow1, "Rotor", () => SelectToyCategory(ToyCategory.AttachableRotor));
+            AddButton(toyRow1, "素手", () => SelectToyCategory(ToyCategory.BareHand));
+            AddButton(toyRow1, "バイブ", () => SelectToyCategory(ToyCategory.HandheldVibe));
+            AddButton(toyRow1, "ローター", () => SelectToyCategory(ToyCategory.AttachableRotor));
             RectTransform toyRow2 = CreateRow(content, 24f);
-            AddButton(toyRow2, "Impact", () => SelectToyCategory(ToyCategory.Impact));
-            AddButton(toyRow2, "Piston", () => SelectToyCategory(ToyCategory.InsertionPiston));
+            AddButton(toyRow2, "鞭・衝撃", () => SelectToyCategory(ToyCategory.Impact));
+            AddButton(toyRow2, "挿入ピストン", () => SelectToyCategory(ToyCategory.InsertionPiston));
 
-            AddSlider(content, "Vibe / Piston", 0f, 1f, 0.7f, v =>
+            AddSlider(content, "振動強度", 0f, 1f, 0.7f, v =>
             {
-                if (_bootstrap?.Toys == null) return;
-                _bootstrap.Toys.HandheldIntensity = v;
-                _pistonSpeed = Mathf.Lerp(0.3f, 2.5f, v);
-                if (_bootstrap.Toys.ActiveInsertion.IsActive)
+                if (_bootstrap?.Toys != null)
                 {
-                    _bootstrap.Toys.UpdateInsertionStroke(_bootstrap.Toys.ActiveInsertion.Depth01, _autoPiston, _pistonSpeed);
+                    _bootstrap.Toys.HandheldIntensity = v;
                 }
             });
 
+            AddLabel(content, "振動パターン", 18f);
             RectTransform patRow = CreateRow(content, 24f);
-            AddButton(patRow, "Cont", () => SetVibePattern(VibePattern.Continuous));
-            AddButton(patRow, "Pulse", () => SetVibePattern(VibePattern.Pulse));
-            AddButton(patRow, "Wave", () => SetVibePattern(VibePattern.Wave));
+            AddButton(patRow, "連続", () => SetVibePattern(VibePattern.Continuous));
+            AddButton(patRow, "パルス", () => SetVibePattern(VibePattern.Pulse));
+            AddButton(patRow, "波", () => SetVibePattern(VibePattern.Wave));
 
-            AddHeader(content, "3-Point Rotors");
-            AddRotorControls(content, "Breast L", AttachmentPoint.BreastLeft);
-            AddRotorControls(content, "Breast R", AttachmentPoint.BreastRight);
-            AddRotorControls(content, "Crotch", AttachmentPoint.Crotch);
-            AddSlider(content, "Master Rotor", 0f, 1f, 0.6f, v => _bootstrap?.Toys?.SetAllRotorsIntensity(v));
+            AddRotorControls(content, "左胸", AttachmentPoint.BreastLeft);
+            AddRotorControls(content, "右胸", AttachmentPoint.BreastRight);
+            AddRotorControls(content, "股間", AttachmentPoint.Crotch);
+            AddSlider(content, "ローター一括強度", 0f, 1f, 0.6f, v => _bootstrap?.Toys?.SetAllRotorsIntensity(v));
 
-            AddHeader(content, "Insertion Piston");
             RectTransform insRow = CreateRow(content, 24f);
-            AddButton(insRow, "Insert Crotch", () => StartInsertion(BodyZone.Crotch));
-            AddButton(insRow, "Insert Mouth", () => StartInsertion(BodyZone.Mouth));
-            AddButton(insRow, "Retract", () => _bootstrap?.Toys?.RetractInsertion());
-            AddToggle(content, "Auto-Piston", _autoPiston, v =>
+            AddButton(insRow, "股間挿入", () => StartInsertion(BodyZone.Crotch));
+            AddButton(insRow, "口元挿入", () => StartInsertion(BodyZone.Mouth));
+            AddButton(insRow, "引き抜き", () => _bootstrap?.Toys?.RetractInsertion());
+            AddToggle(content, "自動ピストン", _autoPiston, v =>
             {
                 _autoPiston = v;
                 if (_bootstrap?.Toys != null && _bootstrap.Toys.ActiveInsertion.IsActive)
@@ -360,25 +381,43 @@ namespace BDSMGame.Runtime.UI
                     _bootstrap.Toys.UpdateInsertionStroke(_bootstrap.Toys.ActiveInsertion.Depth01, _autoPiston, _pistonSpeed);
                 }
             });
+            AddSlider(content, "ピストン速度", 0.3f, 2.5f, _pistonSpeed, v =>
+            {
+                _pistonSpeed = v;
+                if (_bootstrap?.Toys != null && _bootstrap.Toys.ActiveInsertion.IsActive)
+                {
+                    _bootstrap.Toys.UpdateInsertionStroke(_bootstrap.Toys.ActiveInsertion.Depth01, _autoPiston, _pistonSpeed);
+                }
+            });
 
-            AddHeader(content, "Residue");
-            _residueLabel = AddLabel(content, "Body Sw:0.00 Mu:0.00 LJ:0.00\nMask:0.00  Suit:0.00", 34f);
+            AddHeader(content, "表情パーツ手動操作（フェラ・視線）");
+            AddToggle(content, "表情手動操作 ON/OFF", _facialOverrideEnabled, v => { _facialOverrideEnabled = v; PushFacialOverride(); });
+            AddToggle(content, "カーソル視線追従", _cursorGazeFollow, v => { _cursorGazeFollow = v; PushFacialOverride(); });
+            AddSlider(content, "口の開き", 0f, 1f, _manualMouthOpen, v => { _manualMouthOpen = v; PushFacialOverride(); });
+            AddSlider(content, "口の横幅/すぼめ", -1f, 1f, _manualMouthWidth, v => { _manualMouthWidth = v; PushFacialOverride(); });
+            AddSlider(content, "舌出し", 0f, 1f, _manualTongueOut, v => { _manualTongueOut = v; PushFacialOverride(); });
+            AddSlider(content, "まぶた開度", 0f, 1.2f, _manualEyelidOpen, v => { _manualEyelidOpen = v; PushFacialOverride(); });
+
+            AddHeader(content, "残留・拭き取り");
+            _residueLabel = AddLabel(content, "体 汗:0% 粘液:0% 愛液:0%\nマスク:0%  スーツ:0%", 34f);
             RectTransform cleanRow = CreateRow(content, 24f);
-            AddButton(cleanRow, "Clean Body", () => _bootstrap?.Residue?.CleanTarget(ResidueTarget.Body));
-            AddButton(cleanRow, "Clean Mask", () => _bootstrap?.Residue?.CleanTarget(ResidueTarget.Mask));
-            AddButton(cleanRow, "Clean Suit", () => _bootstrap?.Residue?.CleanTarget(ResidueTarget.Suit));
+            AddButton(cleanRow, "体を拭く", () => _bootstrap?.Residue?.CleanTarget(ResidueTarget.Body));
+            AddButton(cleanRow, "マスクを拭く", () => _bootstrap?.Residue?.CleanTarget(ResidueTarget.Mask));
+            AddButton(cleanRow, "スーツを拭く", () => _bootstrap?.Residue?.CleanTarget(ResidueTarget.Suit));
 
-            AddHeader(content, "Physiology");
-            _stateLabel = AddLabel(content, "Calm | Normal");
-            _arousalMeter = AddMeter(content, "Arousal");
-            _edgeMeter = AddMeter(content, "EdgeTension");
-            _breathMeter = AddMeter(content, "Breathing");
-            _airflowMeter = AddMeter(content, "Airflow");
-            _asphyxMeter = AddMeter(content, "Asphyxiation");
+            AddHeader(content, "生理状態・呼吸制御");
+            _stateLabel = AddLabel(content, "状態: 平常 / 意識: 通常\n呼吸音: 平常", 34f);
+            _arousalMeter = AddMeter(content, "快楽度");
+            _edgeMeter = AddMeter(content, "焦らし度");
+            _breathMeter = AddMeter(content, "呼吸の荒さ");
+            _airflowMeter = AddMeter(content, "通気量");
+            _asphyxMeter = AddMeter(content, "窒息度");
+            _faceFlushMeter = AddMeter(content, "顔のほてり");
+            _facePallorMeter = AddMeter(content, "顔の青ざめ");
 
-            AddToggle(content, "Edge Lock", false, v => { if (_bootstrap != null) _bootstrap.EdgeLockEnabled = v; });
-            AddButton(content, "Revive", () => _bootstrap?.RequestRevive());
-            AddToggle(content, "Begging Subtitles", true, v => { if (_bootstrap != null) _bootstrap.BeggingSubtitlesEnabled = v; });
+            AddToggle(content, "寸止めロック", false, v => { if (_bootstrap != null) _bootstrap.EdgeLockEnabled = v; });
+            AddButton(content, "回復・蘇生", () => _bootstrap?.RequestRevive());
+            AddToggle(content, "懇願字幕表示", true, v => { if (_bootstrap != null) _bootstrap.BeggingSubtitlesEnabled = v; });
         }
 
         private void BuildSubtitleBanner(RectTransform parent)
@@ -410,10 +449,91 @@ namespace BDSMGame.Runtime.UI
                 return;
             }
 
-            string name = _bootstrap?.MaskSystem?.ActiveMask != null
-                ? _bootstrap.MaskSystem.ActiveMask.DisplayName
-                : "None";
-            _maskLabel.text = $"Mask: {name}";
+            MaskItemData active = _bootstrap?.MaskSystem?.ActiveMask;
+            string name = active != null ? FormatMaskName(active) : "なし";
+            _maskLabel.text = $"マスク: {name}";
+        }
+
+        private void SetTubeRouting(TubeRoutingMode mode)
+        {
+            _tubeRouting = mode;
+            _bootstrap?.MaskSystem?.SetTubeRouting(true, _tubeRouting);
+            _bootstrap?.MaskSystem?.SetTubeRouting(false, _tubeRouting);
+        }
+
+        private void PushFacialOverride()
+        {
+            if (_bootstrap == null)
+            {
+                return;
+            }
+
+            _bootstrap.FacialManualOverride = new FacialManualOverride
+            {
+                Enabled = _facialOverrideEnabled,
+                CursorGazeFollow = _cursorGazeFollow,
+                MouthOpenOverride = _manualMouthOpen,
+                MouthWidthOverride = _manualMouthWidth,
+                TongueOutOverride = _manualTongueOut,
+                EyelidOpenOverride = _manualEyelidOpen,
+                ManualGazeOverride = Vector2.zero
+            };
+        }
+
+        private static string FormatMaskName(MaskItemData mask)
+        {
+            switch (mask.SubType)
+            {
+                case MaskSubType.KigurumiRealistic: return "Kigurumi（リアル造形）";
+                case MaskSubType.KigurumiAnime: return "Kigurumi（アニメ顔）";
+                case MaskSubType.KigurumiMonochromeSculpt: return "Kigurumi（単色造形）";
+                case MaskSubType.FemaleWestern: return "FemaleMask（西洋顔）";
+                case MaskSubType.FemaleAsian: return "FemaleMask（アジア顔）";
+                case MaskSubType.LatexSculpted: return "ラバー（造形あり）";
+                case MaskSubType.LatexSmooth: return "ラバー（造形なし）";
+                case MaskSubType.LatexOpenEyes: return "ラバー（目出し）";
+                case MaskSubType.LatexOpenMouth: return "ラバー（口出し）";
+                case MaskSubType.LatexNasalHoleOnly: return "ラバー（鼻穴のみ）";
+                case MaskSubType.LatexAirtightValve: return "ラバー（気密バルブ）";
+                case MaskSubType.ZentaiFullHood: return "Zentaiフード";
+                default: return string.IsNullOrEmpty(mask.DisplayName) ? "なし" : mask.DisplayName;
+            }
+        }
+
+        private static string FormatArousalState(ArousalState state)
+        {
+            switch (state)
+            {
+                case ArousalState.Stimulated: return "興奮";
+                case ArousalState.EdgeZone: return "寸止め限界";
+                case ArousalState.Climax: return "絶頂";
+                case ArousalState.Afterglow: return "余韻";
+                default: return "平常";
+            }
+        }
+
+        private static string FormatConsciousnessState(ConsciousnessState state)
+        {
+            switch (state)
+            {
+                case ConsciousnessState.Gasping: return "苦悶";
+                case ConsciousnessState.Struggling: return "暴れ";
+                case ConsciousnessState.Unconscious: return "失神・脱力";
+                default: return "通常";
+            }
+        }
+
+        private static string FormatBreathAudioState(BreathAudioState state)
+        {
+            switch (state)
+            {
+                case BreathAudioState.Aroused: return "荒息";
+                case BreathAudioState.Edge: return "限界";
+                case BreathAudioState.Gasping: return "苦悶息";
+                case BreathAudioState.Struggling: return "もがき";
+                case BreathAudioState.RecoveryGasp: return "息継ぎ";
+                default: return "平常";
+            }
         }
 
         private void ApplyMaskColor(Color c) { _maskBaseColor = c; PushMaskColor(); }
@@ -463,13 +583,13 @@ namespace BDSMGame.Runtime.UI
         private void AddRotorControls(RectTransform parent, string label, AttachmentPoint point)
         {
             int idx = (int)point;
-            AddToggle(parent, $"Attach {label}", false, on =>
+            AddToggle(parent, $"ローター装着（{label}）", false, on =>
             {
                 if (_bootstrap?.Toys == null) return;
                 if (on) _bootstrap.Toys.TryAttachRotor(point, _bootstrap.GetDefaultToy(ToyCategory.AttachableRotor), _rotorIntensities[idx], _activePattern);
                 else _bootstrap.Toys.DetachRotor(point);
             });
-            AddSlider(parent, $"{label} Pwr", 0f, 1f, _rotorIntensities[idx], v =>
+            AddSlider(parent, $"{label}強度", 0f, 1f, _rotorIntensities[idx], v =>
             {
                 _rotorIntensities[idx] = v;
                 _bootstrap?.Toys?.SetRotorControl(point, v, _activePattern);
@@ -587,6 +707,7 @@ namespace BDSMGame.Runtime.UI
         private Toggle AddToggle(Transform parent, string label, bool initial, Action<bool> onChanged)
         {
             RectTransform row = CreateRow(parent, 22f);
+            row.gameObject.name = "Toggle_" + label;
             var toggle = row.gameObject.AddComponent<Toggle>();
             RectTransform box = CreatePanel(row, "Box", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, ButtonBg);
             box.gameObject.AddComponent<LayoutElement>().preferredWidth = 22f;
@@ -608,7 +729,7 @@ namespace BDSMGame.Runtime.UI
         {
             RectTransform row = CreateRow(parent, 22f);
             RectTransform lblRt = CreateRect(row, "Label", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            lblRt.gameObject.AddComponent<LayoutElement>().preferredWidth = 105f;
+            lblRt.gameObject.AddComponent<LayoutElement>().preferredWidth = 112f;
             CreateText(lblRt, label, 11, TextAnchor.MiddleLeft);
 
             RectTransform sliderRt = CreatePanel(row, "Slider_" + label, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, ButtonBg);
