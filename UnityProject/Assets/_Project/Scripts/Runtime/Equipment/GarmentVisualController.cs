@@ -50,6 +50,27 @@ namespace BDSMGame.Runtime.Equipment
             _maskEdgeStretch = Mathf.Clamp01(stretch01);
         }
 
+        public void BindRig(Transform poseRoot)
+        {
+            if (poseRoot == null)
+            {
+                return;
+            }
+
+            _hasPrevHeadPos = false;
+            Transform[] all = poseRoot.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                string n = all[i].name;
+                if (n == "Head") headBone = all[i];
+                else if (n == "NostrilAnchor") nasalTubeAnchor = all[i];
+                else if (n == "MouthAnchor") mouthTubeAnchor = all[i];
+                else if (n == "SuitOverlay") suitRenderer = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "MaskOverlay") maskRenderer = all[i].GetComponent<SpriteRenderer>();
+                else if (n == "OuterGearOverlay") outerGearRenderer = all[i].GetComponent<SpriteRenderer>();
+            }
+        }
+
         public void ApplyVisuals(
             float dt,
             EquipmentStateManager equip,

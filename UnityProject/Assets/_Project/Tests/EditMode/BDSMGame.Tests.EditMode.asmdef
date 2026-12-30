@@ -3,7 +3,9 @@
   "rootNamespace": "BDSMGame.Tests.EditMode",
   "references": [
     "BDSMGame.Core",
-    "BDSMGame.Runtime"
+    "BDSMGame.Runtime",
+    "UnityEngine.UI",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [
     "Editor"

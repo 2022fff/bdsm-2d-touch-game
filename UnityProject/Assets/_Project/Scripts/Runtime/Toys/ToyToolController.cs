@@ -37,6 +37,7 @@ namespace BDSMGame.Runtime.Toys
         public float CurrentEyeAnticipationLevel { get; private set; }
         public float CurrentCursorSpeed { get; private set; }
         public bool BreathCoverToggled { get; private set; }
+        public bool ExternalTickDriven { get; set; }
 
         public void Initialize(
             ToyInteractionEngine engine,
@@ -89,7 +90,7 @@ namespace BDSMGame.Runtime.Toys
 
         private void Update()
         {
-            if (_engine == null)
+            if (_engine == null || ExternalTickDriven)
             {
                 return;
             }
@@ -284,6 +285,11 @@ namespace BDSMGame.Runtime.Toys
 
         private void HandleImpactTriggered(BodyZone zone, float whipMarkIntensity)
         {
+            if (ExternalTickDriven)
+            {
+                return;
+            }
+
             if (vfxController != null)
             {
                 vfxController.AddWhipMark(zone, whipMarkIntensity);

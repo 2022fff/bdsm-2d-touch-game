@@ -4,11 +4,19 @@ using System.IO;
 using System.Text;
 using BDSMGame.Core.Physiology;
 using BDSMGame.Core.Poses;
+using BDSMGame.Runtime;
+using BDSMGame.Runtime.Audio;
 using BDSMGame.Runtime.Camera;
 using BDSMGame.Runtime.Character;
+using BDSMGame.Runtime.Equipment;
+using BDSMGame.Runtime.Toys;
+using BDSMGame.Runtime.UI;
+using BDSMGame.Runtime.VFX;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering.Universal;
 
 namespace BDSMGame.Editor
@@ -368,10 +376,34 @@ namespace BDSMGame.Editor
             light2D.intensity = 1f;
             light2D.color = Color.white;
 
+            GameObject poseInstance = null;
             if (posePrefab != null)
             {
-                PrefabUtility.InstantiatePrefab(posePrefab, scene);
+                poseInstance = PrefabUtility.InstantiatePrefab(posePrefab, scene) as GameObject;
             }
+
+            var eventSystemGo = new GameObject("EventSystem");
+            eventSystemGo.AddComponent<EventSystem>();
+            eventSystemGo.AddComponent<InputSystemUIInputModule>();
+
+            var systemsGo = new GameObject("GameSystems");
+            var garment = systemsGo.AddComponent<GarmentVisualController>();
+            var vfx = systemsGo.AddComponent<AdultVfxController>();
+            var audio = systemsGo.AddComponent<DynamicAudioController>();
+            var toyTool = systemsGo.AddComponent<ToyToolController>();
+            var hud = systemsGo.AddComponent<GameHudController>();
+            var bootstrap = systemsGo.AddComponent<GameBootstrap>();
+
+            BodyBoneDriver boneDriver = poseInstance != null
+                ? poseInstance.GetComponentInChildren<BodyBoneDriver>(true)
+                : null;
+            if (poseInstance != null)
+            {
+                garment.BindRig(poseInstance.transform);
+                vfx.BindRig(poseInstance.transform);
+            }
+
+            bootstrap.ConfigureSceneReferences(rig, boneDriver, garment, vfx, audio, toyTool, hud, profile, poseInstance);
 
             EditorSceneManager.SaveScene(scene, SceneAssetPath);
         }
