@@ -70,26 +70,33 @@ namespace BDSMGame.Runtime.VFX
                 return;
             }
 
+            mouthAnchor = null;
+            nostrilAnchor = null;
+            expressionRenderer = null;
+            skinRenderers = Array.Empty<SpriteRenderer>();
+
             var skinList = new List<SpriteRenderer>();
             Transform[] all = poseRoot.GetComponentsInChildren<Transform>(true);
             for (int i = 0; i < all.Length; i++)
             {
                 Transform tr = all[i];
-                if (tr.name == "MouthAnchor") mouthAnchor = tr;
-                else if (tr.name == "NostrilAnchor") nostrilAnchor = tr;
-                else if (tr.name == "FaceBase") expressionRenderer = tr.GetComponent<SpriteRenderer>();
+                string n = tr.name;
+                if (n == "MouthAnchor") mouthAnchor = tr;
+                else if (n == "NostrilAnchor") nostrilAnchor = tr;
+                else if (n == "FaceBase") expressionRenderer = tr.GetComponent<SpriteRenderer>();
 
                 var sr = tr.GetComponent<SpriteRenderer>();
-                if (sr != null && tr.name != "Hair")
+                if (sr != null
+                    && n != "Hair"
+                    && n != "SuitOverlay"
+                    && n != "MaskOverlay"
+                    && n != "OuterGearOverlay")
                 {
                     skinList.Add(sr);
                 }
             }
 
-            if (skinList.Count > 0)
-            {
-                skinRenderers = skinList.ToArray();
-            }
+            skinRenderers = skinList.ToArray();
         }
 
         public void SetPinchDeform(Vector2 uvCenter, Vector2 vector)

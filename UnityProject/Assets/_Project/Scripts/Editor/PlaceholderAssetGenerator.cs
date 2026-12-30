@@ -33,6 +33,96 @@ namespace BDSMGame.Editor
         public const string PrefabAssetPath = PrefabsPosesDir + "/Pose_XFrameRestraint.prefab";
         public const string SceneAssetPath = ScenesDir + "/MainPlayScene.unity";
 
+        private readonly struct PoseLayoutSpec
+        {
+            public readonly PoseId PoseId;
+            public readonly string Key;
+            public readonly Vector3 PelvisPos;
+            public readonly Vector3 ArmLeftPos;
+            public readonly float ArmLeftRotZ;
+            public readonly Vector3 ArmRightPos;
+            public readonly float ArmRightRotZ;
+            public readonly Vector3 LegLeftPos;
+            public readonly float LegLeftRotZ;
+            public readonly Vector3 LegRightPos;
+            public readonly float LegRightRotZ;
+            public readonly Vector3 IkHandL;
+            public readonly Vector3 IkHandR;
+            public readonly Vector3 IkFootL;
+            public readonly Vector3 IkFootR;
+
+            public PoseLayoutSpec(
+                PoseId poseId,
+                string key,
+                Vector3 pelvisPos,
+                Vector3 armLeftPos, float armLeftRotZ,
+                Vector3 armRightPos, float armRightRotZ,
+                Vector3 legLeftPos, float legLeftRotZ,
+                Vector3 legRightPos, float legRightRotZ,
+                Vector3 ikHandL, Vector3 ikHandR,
+                Vector3 ikFootL, Vector3 ikFootR)
+            {
+                PoseId = poseId;
+                Key = key;
+                PelvisPos = pelvisPos;
+                ArmLeftPos = armLeftPos;
+                ArmLeftRotZ = armLeftRotZ;
+                ArmRightPos = armRightPos;
+                ArmRightRotZ = armRightRotZ;
+                LegLeftPos = legLeftPos;
+                LegLeftRotZ = legLeftRotZ;
+                LegRightPos = legRightPos;
+                LegRightRotZ = legRightRotZ;
+                IkHandL = ikHandL;
+                IkHandR = ikHandR;
+                IkFootL = ikFootL;
+                IkFootR = ikFootR;
+            }
+
+            public string ProfilePath => $"{DataPosesDir}/PoseProfile_{Key}.asset";
+            public string PrefabPath => $"{PrefabsPosesDir}/Pose_{Key}.prefab";
+        }
+
+        private static PoseLayoutSpec[] GetPoseLayouts() => new[]
+        {
+            new PoseLayoutSpec(
+                PoseId.XFrameRestraint, "XFrameRestraint",
+                new Vector3(0f, -0.35f, 0f),
+                new Vector3(-1.25f, 1.25f, 0f), 42f,
+                new Vector3(1.25f, 1.25f, 0f), -42f,
+                new Vector3(-0.72f, -1.95f, 0f), -14f,
+                new Vector3(0.72f, -1.95f, 0f), 14f,
+                new Vector3(-2.15f, 3.35f, 0f), new Vector3(2.15f, 3.35f, 0f),
+                new Vector3(-1.20f, -3.95f, 0f), new Vector3(1.20f, -3.95f, 0f)),
+            new PoseLayoutSpec(
+                PoseId.ChairSpread, "ChairSpread",
+                new Vector3(0f, -0.55f, 0f),
+                new Vector3(-1.35f, 0.35f, 0f), 28f,
+                new Vector3(1.35f, 0.35f, 0f), -28f,
+                new Vector3(-1.15f, -1.45f, 0f), -36f,
+                new Vector3(1.15f, -1.45f, 0f), 36f,
+                new Vector3(-1.95f, 0.90f, 0f), new Vector3(1.95f, 0.90f, 0f),
+                new Vector3(-1.90f, -2.95f, 0f), new Vector3(1.90f, -2.95f, 0f)),
+            new PoseLayoutSpec(
+                PoseId.StandingRestraint, "StandingRestraint",
+                new Vector3(0f, -0.35f, 0f),
+                new Vector3(-0.55f, 1.75f, 0f), 14f,
+                new Vector3(0.55f, 1.75f, 0f), -14f,
+                new Vector3(-0.42f, -1.95f, 0f), -4f,
+                new Vector3(0.42f, -1.95f, 0f), 4f,
+                new Vector3(-0.48f, 3.75f, 0f), new Vector3(0.48f, 3.75f, 0f),
+                new Vector3(-0.50f, -3.95f, 0f), new Vector3(0.50f, -3.95f, 0f)),
+            new PoseLayoutSpec(
+                PoseId.FreeStanding, "FreeStanding",
+                new Vector3(0f, -0.35f, 0f),
+                new Vector3(-1.05f, 0.15f, 0f), -10f,
+                new Vector3(1.05f, 0.15f, 0f), 10f,
+                new Vector3(-0.46f, -1.95f, 0f), -5f,
+                new Vector3(0.46f, -1.95f, 0f), 5f,
+                new Vector3(-1.30f, -0.30f, 0f), new Vector3(1.30f, -0.30f, 0f),
+                new Vector3(-0.52f, -3.95f, 0f), new Vector3(0.52f, -3.95f, 0f))
+        };
+
         private readonly struct SpriteSpec
         {
             public readonly string Name;
@@ -73,7 +163,7 @@ namespace BDSMGame.Editor
             }
         }
 
-        private static readonly SpriteSpec[] BodySpriteSpecs =
+        private static SpriteSpec[] GetBodySpriteSpecs() => new[]
         {
             new SpriteSpec("Head", 112, 136, new Color(0.96f, 0.84f, 0.78f), new Color(0.35f, 0.24f, 0.22f), false),
             new SpriteSpec("FaceBase", 96, 112, new Color(0.98f, 0.87f, 0.82f), new Color(0.45f, 0.30f, 0.28f), false),
@@ -89,7 +179,7 @@ namespace BDSMGame.Editor
             new SpriteSpec("LegRight", 76, 360, new Color(0.95f, 0.81f, 0.75f), new Color(0.35f, 0.24f, 0.22f), true)
         };
 
-        private static readonly AudioSpec[] PlaceholderAudioSpecs =
+        private static AudioSpec[] GetPlaceholderAudioSpecs() => new[]
         {
             new AudioSpec("breath_loop.wav", 1.2f, 180f, 1.5f, 0.45f, false),
             new AudioSpec("moan_clear.wav", 0.9f, 340f, 4.0f, 0.08f, true),
@@ -114,23 +204,36 @@ namespace BDSMGame.Editor
             EnsureFolder(PrefabsPosesDir);
             EnsureFolder(ScenesDir);
 
-            GenerateSprites();
-            GenerateAudioClips();
+            SpriteSpec[] spriteSpecs = GetBodySpriteSpecs();
+            GenerateSprites(spriteSpecs);
+            GenerateAudioClips(GetPlaceholderAudioSpecs());
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            ConfigureSpriteImporters();
+            ConfigureSpriteImporters(spriteSpecs);
 
-            PoseProfileData profile = CreateOrUpdatePoseProfile();
-            GameObject prefab = CreateOrUpdateXFramePrefab();
-            CreateOrUpdateMainScene(profile, prefab);
+            var sprites = LoadBodySprites(spriteSpecs);
+            PoseLayoutSpec[] layouts = GetPoseLayouts();
+            var poseEntries = new PoseRigController.PoseEntry[layouts.Length];
+            for (int i = 0; i < layouts.Length; i++)
+            {
+                PoseLayoutSpec layout = layouts[i];
+                poseEntries[i] = new PoseRigController.PoseEntry
+                {
+                    PoseId = layout.PoseId,
+                    Profile = CreateOrUpdatePoseProfile(layout),
+                    Prefab = CreateOrUpdatePosePrefab(layout, sprites)
+                };
+            }
+
+            CreateOrUpdateMainScene(poseEntries);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            Debug.Log("[PlaceholderAssetGenerator] Generated placeholder PNGs, WAVs, PoseProfile, XFrame prefab, and MainPlayScene.");
+            Debug.Log("[PlaceholderAssetGenerator] Generated placeholder PNGs, WAVs, all 4 PoseProfiles & Pose prefabs, and MainPlayScene.");
         }
 
-        private static void GenerateSprites()
+        private static void GenerateSprites(SpriteSpec[] spriteSpecs)
         {
-            foreach (SpriteSpec spec in BodySpriteSpecs)
+            foreach (SpriteSpec spec in spriteSpecs)
             {
                 string assetPath = $"{SpritesDir}/{spec.Name}.png";
                 var tex = new Texture2D(spec.Width, spec.Height, TextureFormat.RGBA32, false);
@@ -198,9 +301,9 @@ namespace BDSMGame.Editor
             }
         }
 
-        private static void ConfigureSpriteImporters()
+        private static void ConfigureSpriteImporters(SpriteSpec[] spriteSpecs)
         {
-            foreach (SpriteSpec spec in BodySpriteSpecs)
+            foreach (SpriteSpec spec in spriteSpecs)
             {
                 string assetPath = $"{SpritesDir}/{spec.Name}.png";
                 var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
@@ -219,12 +322,12 @@ namespace BDSMGame.Editor
             }
         }
 
-        private static void GenerateAudioClips()
+        private static void GenerateAudioClips(AudioSpec[] audioSpecs)
         {
             const int sampleRate = 22050;
-            for (int i = 0; i < PlaceholderAudioSpecs.Length; i++)
+            for (int i = 0; i < audioSpecs.Length; i++)
             {
-                AudioSpec spec = PlaceholderAudioSpecs[i];
+                AudioSpec spec = audioSpecs[i];
                 int sampleCount = Mathf.Max(1, Mathf.RoundToInt(spec.Duration * sampleRate));
                 var samples = new short[sampleCount];
                 uint rng = (uint)(0x12345678u + i * 7919u);
@@ -277,37 +380,41 @@ namespace BDSMGame.Editor
             }
         }
 
-        private static PoseProfileData CreateOrUpdatePoseProfile()
+        private static Dictionary<string, Sprite> LoadBodySprites(SpriteSpec[] spriteSpecs)
         {
-            PoseProfileData profile = AssetDatabase.LoadAssetAtPath<PoseProfileData>(ProfileAssetPath);
+            var sprites = new Dictionary<string, Sprite>(spriteSpecs.Length);
+            foreach (SpriteSpec spec in spriteSpecs)
+            {
+                sprites[spec.Name] = AssetDatabase.LoadAssetAtPath<Sprite>($"{SpritesDir}/{spec.Name}.png");
+            }
+            return sprites;
+        }
+
+        private static PoseProfileData CreateOrUpdatePoseProfile(PoseLayoutSpec layout)
+        {
+            PoseProfileData profile = AssetDatabase.LoadAssetAtPath<PoseProfileData>(layout.ProfilePath);
             if (profile == null)
             {
                 profile = ScriptableObject.CreateInstance<PoseProfileData>();
-                profile.InitializeDefaults(PoseId.XFrameRestraint);
-                AssetDatabase.CreateAsset(profile, ProfileAssetPath);
+                profile.InitializeDefaults(layout.PoseId);
+                AssetDatabase.CreateAsset(profile, layout.ProfilePath);
             }
             else
             {
-                profile.InitializeDefaults(PoseId.XFrameRestraint);
+                profile.InitializeDefaults(layout.PoseId);
                 EditorUtility.SetDirty(profile);
             }
 
             return profile;
         }
 
-        private static GameObject CreateOrUpdateXFramePrefab()
+        private static GameObject CreateOrUpdatePosePrefab(PoseLayoutSpec layout, Dictionary<string, Sprite> sprites)
         {
-            var sprites = new Dictionary<string, Sprite>(BodySpriteSpecs.Length);
-            foreach (SpriteSpec spec in BodySpriteSpecs)
-            {
-                sprites[spec.Name] = AssetDatabase.LoadAssetAtPath<Sprite>($"{SpritesDir}/{spec.Name}.png");
-            }
-
-            var root = new GameObject("Pose_XFrameRestraint");
+            var root = new GameObject("Pose_" + layout.Key);
             try
             {
                 Transform rigRoot = CreateChild(root.transform, "RigRoot", Vector3.zero);
-                Transform pelvis = CreateChild(rigRoot, "Pelvis", new Vector3(0f, -0.35f, 0f));
+                Transform pelvis = CreateChild(rigRoot, "Pelvis", layout.PelvisPos);
 
                 Transform waist = CreatePart(pelvis, "Waist", new Vector3(0f, 0.35f, 0f), 0f, sprites["Waist"], 10, BodyZone.Waist, new Vector2(1.25f, 1.15f), false);
                 Transform torso = CreatePart(waist, "Torso", new Vector3(0f, 1.15f, 0f), 0f, sprites["Torso"], 12, BodyZone.Torso, new Vector2(1.45f, 1.95f), false);
@@ -328,25 +435,25 @@ namespace BDSMGame.Editor
                 CreateChild(head, "MaskEdgeGrabAnchorL", new Vector3(-0.32f, -0.18f, 0f));
                 CreateChild(head, "MaskEdgeGrabAnchorR", new Vector3(0.32f, -0.18f, 0f));
 
-                CreatePart(torso, "ArmLeft", new Vector3(-1.25f, 1.25f, 0f), 42f, sprites["ArmLeft"], 8, BodyZone.ArmLeft, new Vector2(0.48f, 2.45f), false);
-                CreatePart(torso, "ArmRight", new Vector3(1.25f, 1.25f, 0f), -42f, sprites["ArmRight"], 8, BodyZone.ArmRight, new Vector2(0.48f, 2.45f), false);
+                CreatePart(torso, "ArmLeft", layout.ArmLeftPos, layout.ArmLeftRotZ, sprites["ArmLeft"], 8, BodyZone.ArmLeft, new Vector2(0.48f, 2.45f), false);
+                CreatePart(torso, "ArmRight", layout.ArmRightPos, layout.ArmRightRotZ, sprites["ArmRight"], 8, BodyZone.ArmRight, new Vector2(0.48f, 2.45f), false);
 
                 Transform crotch = CreatePart(pelvis, "Crotch", new Vector3(0f, -0.25f, 0f), 0f, sprites["Crotch"], 11, BodyZone.Crotch, new Vector2(1.05f, 0.85f), true);
                 CreateChild(crotch, "CrotchAnchor", new Vector3(0f, -0.08f, 0f));
 
-                CreatePart(pelvis, "LegLeft", new Vector3(-0.72f, -1.95f, 0f), -14f, sprites["LegLeft"], 7, BodyZone.LegLeft, new Vector2(0.70f, 3.45f), false);
-                CreatePart(pelvis, "LegRight", new Vector3(0.72f, -1.95f, 0f), 14f, sprites["LegRight"], 7, BodyZone.LegRight, new Vector2(0.70f, 3.45f), false);
+                CreatePart(pelvis, "LegLeft", layout.LegLeftPos, layout.LegLeftRotZ, sprites["LegLeft"], 7, BodyZone.LegLeft, new Vector2(0.70f, 3.45f), false);
+                CreatePart(pelvis, "LegRight", layout.LegRightPos, layout.LegRightRotZ, sprites["LegRight"], 7, BodyZone.LegRight, new Vector2(0.70f, 3.45f), false);
 
                 Transform ikAnchors = CreateChild(root.transform, "IkAnchors", Vector3.zero);
-                CreateChild(ikAnchors, "IkAnchor_HandL", new Vector3(-2.15f, 3.35f, 0f));
-                CreateChild(ikAnchors, "IkAnchor_HandR", new Vector3(2.15f, 3.35f, 0f));
-                CreateChild(ikAnchors, "IkAnchor_FootL", new Vector3(-1.20f, -3.95f, 0f));
-                CreateChild(ikAnchors, "IkAnchor_FootR", new Vector3(1.20f, -3.95f, 0f));
+                CreateChild(ikAnchors, "IkAnchor_HandL", layout.IkHandL);
+                CreateChild(ikAnchors, "IkAnchor_HandR", layout.IkHandR);
+                CreateChild(ikAnchors, "IkAnchor_FootL", layout.IkFootL);
+                CreateChild(ikAnchors, "IkAnchor_FootR", layout.IkFootR);
 
                 var boneDriver = root.AddComponent<BodyBoneDriver>();
                 boneDriver.ResolveBones();
 
-                return PrefabUtility.SaveAsPrefabAsset(root, PrefabAssetPath);
+                return PrefabUtility.SaveAsPrefabAsset(root, layout.PrefabPath);
             }
             finally
             {
@@ -354,8 +461,12 @@ namespace BDSMGame.Editor
             }
         }
 
-        private static void CreateOrUpdateMainScene(PoseProfileData profile, GameObject posePrefab)
+        private static void CreateOrUpdateMainScene(PoseRigController.PoseEntry[] poseEntries)
         {
+            PoseRigController.PoseEntry initialEntry = poseEntries[0];
+            PoseProfileData profile = initialEntry.Profile;
+            GameObject posePrefab = initialEntry.Prefab;
+
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var camGo = new GameObject("Main Camera");
@@ -393,6 +504,7 @@ namespace BDSMGame.Editor
             var toyTool = systemsGo.AddComponent<ToyToolController>();
             var hud = systemsGo.AddComponent<GameHudController>();
             var bootstrap = systemsGo.AddComponent<GameBootstrap>();
+            var poseRig = systemsGo.AddComponent<PoseRigController>();
 
             BodyBoneDriver boneDriver = poseInstance != null
                 ? poseInstance.GetComponentInChildren<BodyBoneDriver>(true)
@@ -404,6 +516,7 @@ namespace BDSMGame.Editor
             }
 
             bootstrap.ConfigureSceneReferences(rig, boneDriver, garment, vfx, audio, toyTool, hud, profile, poseInstance);
+            poseRig.Configure(bootstrap, poseEntries, poseInstance);
 
             EditorSceneManager.SaveScene(scene, SceneAssetPath);
         }

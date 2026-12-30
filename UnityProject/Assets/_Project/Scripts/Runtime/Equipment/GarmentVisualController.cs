@@ -57,7 +57,14 @@ namespace BDSMGame.Runtime.Equipment
                 return;
             }
 
+            headBone = null;
+            nasalTubeAnchor = null;
+            mouthTubeAnchor = null;
+            suitRenderer = null;
+            maskRenderer = null;
+            outerGearRenderer = null;
             _hasPrevHeadPos = false;
+
             Transform[] all = poseRoot.GetComponentsInChildren<Transform>(true);
             for (int i = 0; i < all.Length; i++)
             {
