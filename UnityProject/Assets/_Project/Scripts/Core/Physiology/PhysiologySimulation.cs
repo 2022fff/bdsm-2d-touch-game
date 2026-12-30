@@ -5,7 +5,10 @@ namespace BDSMGame.Core.Physiology
 {
     public sealed class PhysiologySimulation
     {
+        private const float BeggingPulseIntervalSeconds = 3.0f;
+
         private readonly PhysiologyConfig _config;
+        private readonly GagReflexScheduler _gagScheduler;
 
         private float _arousal;
         private float _edgeTension;
@@ -23,12 +26,23 @@ namespace BDSMGame.Core.Physiology
         private ConsciousnessState _consciousnessState = ConsciousnessState.Normal;
         private bool _lastEdgeLockEnabled;
         private bool _wasStimulatingInEdge;
+        private bool _isBegging;
+        private bool _wasBegging;
+        private float _beggingPulseTimer;
+        private bool _gagTriggeredThisStep;
+
+        public event Action<float> OnBeggingPulse;
+        public event Action<float> OnGagReflex;
+        public event Action OnBecameUnconscious;
+        public event Action OnRecoveredConsciousness;
+        public event Action<float> OnClimaxStarted;
 
         public PhysiologySnapshot Current { get; private set; }
 
-        public PhysiologySimulation(PhysiologyConfig config)
+        public PhysiologySimulation(PhysiologyConfig config, Func<float> nextRandom01 = null)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
+            _gagScheduler = new GagReflexScheduler(_config, nextRandom01);
             Current = BuildSnapshot();
         }
 
@@ -39,18 +53,48 @@ namespace BDSMGame.Core.Physiology
                 return Current;
             }
 
+            _gagTriggeredThisStep = false;
             float rawStim = Mathf.Max(0f, input.RawStimulation);
             float exertion = Mathf.Clamp(input.VoluntaryExertion, 0f, 100f);
             _airflowCapacity = Mathf.Clamp01(input.AirflowCapacity);
             _lastSensitivityMultiplier = Mathf.Max(0f, input.SensitivityMultiplier);
             _lastEdgeLockEnabled = input.EdgeLockEnabled;
 
+            var prevArousalState = _arousalState;
+            var prevConsciousnessState = _consciousnessState;
+
             float effectiveSensitivity = ComputeEffectiveSensitivity(_lastSensitivityMultiplier);
             UpdateArousalAndState(dt, rawStim, effectiveSensitivity, input.EdgeLockEnabled);
-            UpdateBreathingAndOxygen(dt, rawStim, exertion);
+            bool preBegging = ShouldBeg();
+            UpdateBreathingAndOxygen(dt, rawStim, exertion, preBegging);
             UpdateConsciousness(input.ReviveRequested);
 
+            float? gagIntensity = StepGagReflex(dt, input.HasMaskInteriorTrigger);
+            bool fireBeggingPulse = UpdateBegging(dt);
+
             Current = BuildSnapshot();
+
+            if (prevArousalState != ArousalState.Climax && _arousalState == ArousalState.Climax)
+            {
+                OnClimaxStarted?.Invoke(_climaxIntensity);
+            }
+            if (prevConsciousnessState != ConsciousnessState.Unconscious && _consciousnessState == ConsciousnessState.Unconscious)
+            {
+                OnBecameUnconscious?.Invoke();
+            }
+            else if (prevConsciousnessState == ConsciousnessState.Unconscious && _consciousnessState != ConsciousnessState.Unconscious)
+            {
+                OnRecoveredConsciousness?.Invoke();
+            }
+            if (fireBeggingPulse)
+            {
+                OnBeggingPulse?.Invoke(_edgeTension / 100f);
+            }
+            if (gagIntensity.HasValue)
+            {
+                OnGagReflex?.Invoke(gagIntensity.Value);
+            }
+
             return Current;
         }
 
@@ -58,6 +102,7 @@ namespace BDSMGame.Core.Physiology
         {
             float stim = Mathf.Max(0f, amount);
             float spike = Mathf.Max(0f, startleBreathSpike);
+            var prevArousalState = _arousalState;
 
             float effectiveSensitivity = ComputeEffectiveSensitivity(_lastSensitivityMultiplier);
             _arousal = Mathf.Clamp(_arousal + stim * effectiveSensitivity, 0f, 100f);
@@ -88,7 +133,12 @@ namespace BDSMGame.Core.Physiology
                 }
             }
 
+            _gagTriggeredThisStep = false;
             Current = BuildSnapshot();
+            if (prevArousalState != ArousalState.Climax && _arousalState == ArousalState.Climax)
+            {
+                OnClimaxStarted?.Invoke(_climaxIntensity);
+            }
         }
 
         private void UpdateArousalAndState(float dt, float rawStim, float effectiveSensitivity, bool edgeLockEnabled)
@@ -192,17 +242,32 @@ namespace BDSMGame.Core.Physiology
             _wasStimulatingInEdge = false;
         }
 
-        private void UpdateBreathingAndOxygen(float dt, float rawStim, float exertion)
+        private void UpdateBreathingAndOxygen(float dt, float rawStim, float exertion, bool isBegging)
         {
+            float blend = 1f - Mathf.Exp(-Mathf.Max(0f, _config.BreathingApproachSpeed) * dt);
+
+            if (_consciousnessState == ConsciousnessState.Unconscious)
+            {
+                // Unconscious freeze: phase halts, breathing decays to 0, oxygen uses resting demand only.
+                _breathingIntensity = Mathf.Clamp(Mathf.Lerp(_breathingIntensity, 0f, blend), 0f, 100f);
+
+                float supplyUnconscious = _airflowCapacity * _config.MaxOxygenSupply;
+                float balanceUnconscious = supplyUnconscious - _config.BaseOxygenDemand;
+                ApplyOxygenBalance(dt, balanceUnconscious);
+                return;
+            }
+
             float arousalDrive = (_arousal / 100f) * 45f;
             float edgeDrive = (_edgeTension / 100f) * 10f;
             float stimDrive = Mathf.Min(18f, rawStim * 0.6f);
             float exertionDrive = (exertion / 100f) * 18f;
             float climaxDrive = _arousalState == ArousalState.Climax ? 15f : 0f;
+            float beggingDrive = isBegging ? 6f : 0f;
+            float struggleDrive = _consciousnessState == ConsciousnessState.Struggling ? 22f : 0f;
 
-            // Cap sustained breathing drive at 78% so unblocked airflow (1.0) remains oxygen-positive.
-            float targetBreathing = Mathf.Min(78f, arousalDrive + edgeDrive + stimDrive + exertionDrive + climaxDrive);
-            float blend = 1f - Mathf.Exp(-Mathf.Max(0f, _config.BreathingApproachSpeed) * dt);
+            // Cap non-struggle drive at 78% so open airflow (1.0) remains oxygen-positive; struggle adds escalation load.
+            float baseTarget = Mathf.Min(78f, arousalDrive + edgeDrive + stimDrive + exertionDrive + climaxDrive + beggingDrive);
+            float targetBreathing = Mathf.Min(100f, baseTarget + struggleDrive);
             _breathingIntensity = Mathf.Clamp(Mathf.Lerp(_breathingIntensity, targetBreathing, blend), 0f, 100f);
 
             float breathHz = Mathf.Lerp(_config.BaseBreathHz, _config.MaxBreathHz, _breathingIntensity / 100f);
@@ -210,8 +275,11 @@ namespace BDSMGame.Core.Physiology
 
             float supply = _airflowCapacity * _config.MaxOxygenSupply;
             float demand = _config.BaseOxygenDemand + (_breathingIntensity / 100f) * _config.MaxBreathingOxygenDemand;
-            float balance = supply - demand;
+            ApplyOxygenBalance(dt, supply - demand);
+        }
 
+        private void ApplyOxygenBalance(float dt, float balance)
+        {
             if (balance < 0f)
             {
                 _asphyxiation = Mathf.Min(100f, _asphyxiation + (-balance) * _config.AsphyxiationRiseRate * dt);
@@ -224,18 +292,21 @@ namespace BDSMGame.Core.Physiology
 
         private void UpdateConsciousness(bool reviveRequested)
         {
+            bool wasUnconscious = _consciousnessState == ConsciousnessState.Unconscious;
+            if (wasUnconscious && reviveRequested)
+            {
+                _asphyxiation = Mathf.Min(_asphyxiation, 35f);
+            }
+
             if (_asphyxiation >= _config.UnconsciousThreshold)
             {
                 _consciousnessState = ConsciousnessState.Unconscious;
                 return;
             }
 
-            if (_consciousnessState == ConsciousnessState.Unconscious)
+            if (wasUnconscious && _asphyxiation > _config.RecoveryConsciousThreshold)
             {
-                if (_asphyxiation > _config.RecoveryConsciousThreshold && !reviveRequested)
-                {
-                    return;
-                }
+                return;
             }
 
             if (_asphyxiation >= _config.StrugglingThreshold)
@@ -250,6 +321,77 @@ namespace BDSMGame.Core.Physiology
             {
                 _consciousnessState = ConsciousnessState.Normal;
             }
+
+            if (wasUnconscious)
+            {
+                // Keep recovery gasp <= 75% so open airflow stays oxygen-positive without instant relapse.
+                _breathingIntensity = Mathf.Clamp(Mathf.Max(_breathingIntensity + 40f, 55f), 0f, 75f);
+            }
+        }
+
+        private bool ShouldBeg()
+        {
+            return _consciousnessState != ConsciousnessState.Unconscious
+                && _arousalState != ArousalState.Climax
+                && _edgeTension >= _config.BeggingEdgeThreshold
+                && (_arousalState == ArousalState.EdgeZone || _arousal >= 65f);
+        }
+
+        private bool UpdateBegging(float dt)
+        {
+            _isBegging = ShouldBeg();
+            bool firePulse = false;
+
+            if (_isBegging)
+            {
+                if (!_wasBegging)
+                {
+                    _beggingPulseTimer = BeggingPulseIntervalSeconds;
+                    firePulse = true;
+                }
+                else
+                {
+                    _beggingPulseTimer -= dt;
+                    if (_beggingPulseTimer <= 0f)
+                    {
+                        _beggingPulseTimer += BeggingPulseIntervalSeconds;
+                        if (_beggingPulseTimer <= 0f)
+                        {
+                            _beggingPulseTimer = BeggingPulseIntervalSeconds;
+                        }
+                        firePulse = true;
+                    }
+                }
+            }
+            else
+            {
+                _beggingPulseTimer = 0f;
+            }
+
+            _wasBegging = _isBegging;
+            return firePulse;
+        }
+
+        private float? StepGagReflex(float dt, bool interiorInstalled)
+        {
+            if (_consciousnessState == ConsciousnessState.Unconscious ||
+                !_gagScheduler.Step(dt, _breathingIntensity, interiorInstalled, isUnconscious: false))
+            {
+                return null;
+            }
+
+            _gagTriggeredThisStep = true;
+            _breathingIntensity = Mathf.Clamp(_breathingIntensity + 5f, 0f, 100f);
+            if (_airflowCapacity < 0.8f)
+            {
+                _asphyxiation = Mathf.Min(100f, _asphyxiation + 1.5f);
+                if (_asphyxiation >= _config.UnconsciousThreshold)
+                {
+                    _consciousnessState = ConsciousnessState.Unconscious;
+                }
+            }
+
+            return Mathf.Lerp(0.3f, 1.0f, Mathf.Clamp01(_breathingIntensity / 100f));
         }
 
         private float ComputeEffectiveSensitivity(float sensitivityMultiplier)
@@ -281,9 +423,9 @@ namespace BDSMGame.Core.Physiology
                 _climaxIntensity,
                 _arousalState,
                 _consciousnessState,
-                isBegging: false,
+                isBegging: _isBegging,
                 _breathingPhaseRad,
-                gagTriggeredThisStep: false);
+                gagTriggeredThisStep: _gagTriggeredThisStep);
         }
     }
 }

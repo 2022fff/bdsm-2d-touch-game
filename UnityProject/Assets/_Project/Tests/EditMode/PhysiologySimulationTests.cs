@@ -1,3 +1,4 @@
+using System;
 using BDSMGame.Core.Physiology;
 using NUnit.Framework;
 using UnityEngine;
@@ -19,7 +20,7 @@ namespace BDSMGame.Tests.EditMode
         {
             if (_config != null)
             {
-                Object.DestroyImmediate(_config);
+                UnityEngine.Object.DestroyImmediate(_config);
             }
         }
 
@@ -227,6 +228,298 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(sim.Current.Asphyxiation, Is.InRange(10f, 70f));
             Assert.That(sim.Current.EffectiveSensitivity, Is.GreaterThan(1.5f));
             Assert.That(sim.Current.BreathingPhaseRad, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void HighEdgeTension_TriggersBegging_AndAddsBreathingLoad()
+        {
+            var baselineSim = new PhysiologySimulation(_config);
+            var beggingSim = new PhysiologySimulation(_config);
+            int pulseCount = 0;
+            float lastPulseIntensity = 0f;
+            beggingSim.OnBeggingPulse += intensity =>
+            {
+                pulseCount++;
+                lastPulseIntensity = intensity;
+                Assert.That(intensity, Is.EqualTo(beggingSim.Current.EdgeTension / 100f).Within(1e-4f));
+            };
+
+            // Bring both sims to identical EdgeZone arousal, then pause stimulation so EdgeTension only builds on beggingSim.
+            var buildInput = PhysiologyInput.Default;
+            buildInput.RawStimulation = 30f;
+            buildInput.EdgeLockEnabled = true;
+
+            for (int i = 0; i < 35; i++)
+            {
+                baselineSim.Tick(0.1f, buildInput);
+                beggingSim.Tick(0.1f, buildInput);
+            }
+
+            // Continue edging on beggingSim until EdgeTension >= BeggingEdgeThreshold, while baselineSim holds EdgeZone without tension.
+            var edgeHoldNoGain = PhysiologyInput.Default;
+            edgeHoldNoGain.RawStimulation = 0f;
+            edgeHoldNoGain.EdgeLockEnabled = true;
+
+            for (int i = 0; i < 80; i++)
+            {
+                baselineSim.Tick(0.1f, edgeHoldNoGain);
+                beggingSim.Tick(0.1f, buildInput);
+            }
+
+            // Settle both with identical zero stimulation inside EdgeZone so only EdgeTension + IsBegging differ.
+            for (int i = 0; i < 40; i++)
+            {
+                baselineSim.Tick(0.1f, edgeHoldNoGain);
+                beggingSim.Tick(0.1f, edgeHoldNoGain);
+            }
+
+            Assert.That(beggingSim.Current.EdgeTension, Is.GreaterThanOrEqualTo(_config.BeggingEdgeThreshold));
+            Assert.That(beggingSim.Current.IsBegging, Is.True);
+            Assert.That(baselineSim.Current.IsBegging, Is.False);
+            Assert.That(pulseCount, Is.GreaterThanOrEqualTo(1));
+            Assert.That(lastPulseIntensity, Is.InRange(_config.BeggingEdgeThreshold / 100f, 1f));
+            Assert.That(beggingSim.Current.BreathingIntensity, Is.GreaterThan(baselineSim.Current.BreathingIntensity));
+        }
+
+        [Test]
+        public void AsphyxiationStages_ProgressThroughGasping_Struggling_AndFreezeAtUnconscious100()
+        {
+            // Deterministic RNG returning 0f so gag would always fire if not blocked by Unconscious.
+            var sim = new PhysiologySimulation(_config, () => 0f);
+            int unconsciousEvents = 0;
+            int beggingEventsWhileUnconscious = 0;
+            int gagEventsWhileUnconscious = 0;
+
+            sim.OnBecameUnconscious += () => unconsciousEvents++;
+            sim.OnBeggingPulse += _ =>
+            {
+                if (sim.Current.ConsciousnessState == ConsciousnessState.Unconscious)
+                {
+                    beggingEventsWhileUnconscious++;
+                }
+            };
+            sim.OnGagReflex += _ =>
+            {
+                if (sim.Current.ConsciousnessState == ConsciousnessState.Unconscious)
+                {
+                    gagEventsWhileUnconscious++;
+                }
+            };
+
+            // Build high EdgeTension first with open airflow so begging conditions would otherwise hold.
+            var edgeInput = PhysiologyInput.Default;
+            edgeInput.RawStimulation = 30f;
+            edgeInput.EdgeLockEnabled = true;
+            for (int i = 0; i < 80; i++)
+            {
+                sim.Tick(0.1f, edgeInput);
+            }
+
+            Assert.That(sim.Current.EdgeTension, Is.GreaterThanOrEqualTo(_config.BeggingEdgeThreshold));
+
+            // Cut airflow completely and verify Gasping -> Struggling -> Unconscious progression.
+            var suffocateInput = PhysiologyInput.Default;
+            suffocateInput.AirflowCapacity = 0f;
+            suffocateInput.RawStimulation = 10f;
+            suffocateInput.EdgeLockEnabled = true;
+
+            bool sawGasping = false;
+            bool sawStruggling = false;
+            for (int i = 0; i < 120 && sim.Current.ConsciousnessState != ConsciousnessState.Unconscious; i++)
+            {
+                sim.Tick(0.1f, suffocateInput);
+                if (sim.Current.ConsciousnessState == ConsciousnessState.Gasping)
+                {
+                    Assert.That(sim.Current.Asphyxiation, Is.GreaterThanOrEqualTo(_config.GaspingThreshold));
+                    sawGasping = true;
+                }
+                else if (sim.Current.ConsciousnessState == ConsciousnessState.Struggling)
+                {
+                    Assert.That(sim.Current.Asphyxiation, Is.GreaterThanOrEqualTo(_config.StrugglingThreshold));
+                    sawStruggling = true;
+                }
+            }
+
+            Assert.That(sawGasping, Is.True);
+            Assert.That(sawStruggling, Is.True);
+            Assert.That(sim.Current.ConsciousnessState, Is.EqualTo(ConsciousnessState.Unconscious));
+            Assert.That(sim.Current.Asphyxiation, Is.EqualTo(100f).Within(1e-3f));
+            Assert.That(unconsciousEvents, Is.EqualTo(1));
+
+            float frozenPhase = sim.Current.BreathingPhaseRad;
+            float breathingAtFreeze = sim.Current.BreathingIntensity;
+
+            // Tick while unconscious with interior gag trigger, high edge tension, and voluntary exertion.
+            var unconsciousStressInput = PhysiologyInput.Default;
+            unconsciousStressInput.AirflowCapacity = 0f;
+            unconsciousStressInput.HasMaskInteriorTrigger = true;
+            unconsciousStressInput.VoluntaryExertion = 100f;
+            unconsciousStressInput.EdgeLockEnabled = true;
+
+            for (int i = 0; i < 30; i++)
+            {
+                var snap = sim.Tick(0.1f, unconsciousStressInput);
+                Assert.That(snap.ConsciousnessState, Is.EqualTo(ConsciousnessState.Unconscious));
+                Assert.That(snap.IsBegging, Is.False);
+                Assert.That(snap.GagTriggeredThisStep, Is.False);
+                Assert.That(snap.BreathingPhaseRad, Is.EqualTo(frozenPhase));
+            }
+
+            Assert.That(sim.Current.BreathingIntensity, Is.LessThan(breathingAtFreeze));
+            Assert.That(unconsciousEvents, Is.EqualTo(1));
+            Assert.That(beggingEventsWhileUnconscious, Is.EqualTo(0));
+            Assert.That(gagEventsWhileUnconscious, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void UnconsciousRecovery_RestoresAirflowCleanly_WithoutInstantRelapse()
+        {
+            var sim = new PhysiologySimulation(_config);
+            int recoveredCount = 0;
+            sim.OnRecoveredConsciousness += () => recoveredCount++;
+
+            var suffocateInput = PhysiologyInput.Default;
+            suffocateInput.AirflowCapacity = 0f;
+            suffocateInput.VoluntaryExertion = 50f;
+            for (int i = 0; i < 120 && sim.Current.ConsciousnessState != ConsciousnessState.Unconscious; i++)
+            {
+                sim.Tick(0.1f, suffocateInput);
+            }
+
+            Assert.That(sim.Current.ConsciousnessState, Is.EqualTo(ConsciousnessState.Unconscious));
+
+            var openAirflowInput = PhysiologyInput.Default;
+            openAirflowInput.AirflowCapacity = 1.0f;
+
+            bool everRelapsed = false;
+            bool recoveredSeen = false;
+            for (int i = 0; i < 100; i++)
+            {
+                var snap = sim.Tick(0.1f, openAirflowInput);
+                if (snap.ConsciousnessState != ConsciousnessState.Unconscious)
+                {
+                    recoveredSeen = true;
+                }
+                else if (recoveredSeen)
+                {
+                    everRelapsed = true;
+                }
+            }
+
+            Assert.That(recoveredSeen, Is.True);
+            Assert.That(everRelapsed, Is.False);
+            Assert.That(recoveredCount, Is.EqualTo(1));
+            Assert.That(sim.Current.Asphyxiation, Is.LessThan(1f));
+            Assert.That(sim.Current.ConsciousnessState, Is.EqualTo(ConsciousnessState.Normal));
+
+            // Also verify ReviveRequested recovers immediately from Unconscious without relapse.
+            var reviveSim = new PhysiologySimulation(_config);
+            int reviveRecoveredCount = 0;
+            reviveSim.OnRecoveredConsciousness += () => reviveRecoveredCount++;
+
+            for (int i = 0; i < 120 && reviveSim.Current.ConsciousnessState != ConsciousnessState.Unconscious; i++)
+            {
+                reviveSim.Tick(0.1f, suffocateInput);
+            }
+
+            Assert.That(reviveSim.Current.ConsciousnessState, Is.EqualTo(ConsciousnessState.Unconscious));
+
+            var reviveInput = PhysiologyInput.Default;
+            reviveInput.AirflowCapacity = 1.0f;
+            reviveInput.ReviveRequested = true;
+
+            reviveSim.Tick(0.1f, reviveInput);
+            Assert.That(reviveSim.Current.ConsciousnessState, Is.Not.EqualTo(ConsciousnessState.Unconscious));
+            Assert.That(reviveSim.Current.Asphyxiation, Is.LessThanOrEqualTo(_config.RecoveryConsciousThreshold));
+            Assert.That(reviveRecoveredCount, Is.EqualTo(1));
+
+            for (int i = 0; i < 20; i++)
+            {
+                reviveSim.Tick(0.1f, reviveInput);
+                Assert.That(reviveSim.Current.ConsciousnessState, Is.Not.EqualTo(ConsciousnessState.Unconscious));
+            }
+
+            Assert.That(reviveRecoveredCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void GagReflexScheduler_FiresOccasionallyAtRest_AndMoreFrequentlyWithHeavyBreathing()
+        {
+            const float dt = 0.1f;
+            const int steps = 1200; // 120s
+
+            int RunSequence(float breathingIntensity, bool interiorInstalled, bool isUnconscious)
+            {
+                var rng = new System.Random(12345);
+                var scheduler = new GagReflexScheduler(_config, () => (float)rng.NextDouble());
+                int count = 0;
+                for (int i = 0; i < steps; i++)
+                {
+                    if (scheduler.Step(dt, breathingIntensity, interiorInstalled, isUnconscious))
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+
+            int restCount = RunSequence(0f, interiorInstalled: true, isUnconscious: false);
+            int heavyCount = RunSequence(90f, interiorInstalled: true, isUnconscious: false);
+            int unconsciousCount = RunSequence(90f, interiorInstalled: true, isUnconscious: true);
+            int noInteriorCount = RunSequence(90f, interiorInstalled: false, isUnconscious: false);
+
+            Assert.That(restCount, Is.GreaterThan(0));
+            Assert.That(heavyCount, Is.GreaterThan(restCount * 2));
+            Assert.That(unconsciousCount, Is.EqualTo(0));
+            Assert.That(noInteriorCount, Is.EqualTo(0));
+
+            // Also verify PhysiologySimulation fires OnGagReflex and adds breath/asphyxiation spike when conscious.
+            var sim = new PhysiologySimulation(_config, () => 0f);
+            float gagIntensity = 0f;
+            sim.OnGagReflex += intensity => gagIntensity = intensity;
+            var gagInput = PhysiologyInput.Default;
+            gagInput.HasMaskInteriorTrigger = true;
+            gagInput.AirflowCapacity = 0.5f;
+            var snap = sim.Tick(0.1f, gagInput);
+            Assert.That(snap.GagTriggeredThisStep, Is.True);
+            Assert.That(gagIntensity, Is.InRange(0.3f, 1.0f));
+            Assert.That(snap.BreathingIntensity, Is.GreaterThanOrEqualTo(5f));
+            Assert.That(snap.Asphyxiation, Is.GreaterThanOrEqualTo(1.5f));
+        }
+
+        [Test]
+        public void OnClimaxStarted_FiresOncePerClimax()
+        {
+            var sim = new PhysiologySimulation(_config);
+            int climaxCount = 0;
+            float reportedIntensity = 0f;
+            sim.OnClimaxStarted += intensity =>
+            {
+                climaxCount++;
+                reportedIntensity = intensity;
+            };
+
+            var input = PhysiologyInput.Default;
+            input.RawStimulation = 35f;
+            input.EdgeLockEnabled = false;
+
+            for (int i = 0; i < 60 && sim.Current.ArousalState != ArousalState.Climax; i++)
+            {
+                sim.Tick(0.1f, input);
+            }
+
+            Assert.That(sim.Current.ArousalState, Is.EqualTo(ArousalState.Climax));
+            float expectedIntensity = sim.Current.ClimaxIntensity;
+
+            var rest = PhysiologyInput.Default;
+            for (int i = 0; i < 50; i++)
+            {
+                sim.Tick(0.1f, rest);
+            }
+
+            Assert.That(sim.Current.ArousalState, Is.EqualTo(ArousalState.Afterglow));
+            Assert.That(climaxCount, Is.EqualTo(1));
+            Assert.That(reportedIntensity, Is.EqualTo(expectedIntensity).Within(1e-4f));
         }
     }
 }
