@@ -206,6 +206,7 @@ namespace BDSMGame.Runtime.UI
             _whiteTex = null;
             DestroyUnityObj(_stageRoot);
             _stageRoot = null;
+            _built = false;
         }
 
         private void EnsureBuilt()
@@ -271,7 +272,7 @@ namespace BDSMGame.Runtime.UI
             backGo.GetComponent<MeshFilter>().sharedMesh = _backShellMesh;
             _backShellRenderer = backGo.GetComponent<MeshRenderer>();
             _backShellRenderer.sharedMaterial = _backShellMat;
-            _backShellRenderer.sortingOrder = 3;
+            _backShellRenderer.sortingOrder = -1;
             _backShellRenderer.enabled = false;
 
             _nasalChainRenderer = CreateChainRenderer("NasalChainLine", _nasalLineMat, 0.045f, 4);
@@ -808,7 +809,14 @@ namespace BDSMGame.Runtime.UI
                 if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_bounds, eventData.position, eventData.pressEventCamera, out Vector2 curr) &&
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_bounds, eventData.position - eventData.delta, eventData.pressEventCamera, out Vector2 prev))
                 {
-                    _target.anchoredPosition += curr - prev;
+                    Vector2 next = _target.anchoredPosition + (curr - prev);
+                    Vector2 halfBound = _bounds.rect.size * 0.5f;
+                    Vector2 halfTarget = _target.rect.size * 0.5f;
+                    float maxX = Mathf.Max(0f, halfBound.x - halfTarget.x);
+                    float maxY = Mathf.Max(0f, halfBound.y - halfTarget.y);
+                    next.x = Mathf.Clamp(next.x, -maxX, maxX);
+                    next.y = Mathf.Clamp(next.y, -maxY, maxY);
+                    _target.anchoredPosition = next;
                 }
             }
         }

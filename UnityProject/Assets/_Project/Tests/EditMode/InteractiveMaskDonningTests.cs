@@ -364,11 +364,12 @@ namespace BDSMGame.Tests.EditMode
             Assert.That(win.FrontZoomHeadGroup.activeSelf, Is.False);
             Assert.That(win.SideProfileHeadGroup.activeSelf, Is.True);
 
-            // Switch to Kigurumi and verify BackShellRenderer enables
+            // Switch to Kigurumi and verify BackShellRenderer enables behind head
             win.OpenWindow(kigMask);
             bootstrap.StepFrame(1f / 60f, 0.2f, edgeLockEnabled: false, reviveRequested: false);
             Assert.That(win.BackShellRenderer, Is.Not.Null);
             Assert.That(win.BackShellRenderer.enabled, Is.True);
+            Assert.That(win.BackShellRenderer.sortingOrder, Is.LessThan(0));
 
             win.CloseWindow();
             Assert.That(win.IsOpen, Is.False);
