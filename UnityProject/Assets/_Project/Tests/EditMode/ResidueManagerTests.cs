@@ -1,0 +1,186 @@
+using System.Collections.Generic;
+using BDSMGame.Core.Equipment;
+using BDSMGame.Core.Physiology;
+using BDSMGame.Core.Residue;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace BDSMGame.Tests.EditMode
+{
+    public class ResidueManagerTests
+    {
+        private readonly List<UnityEngine.Object> _createdObjects = new List<UnityEngine.Object>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (int i = 0; i < _createdObjects.Count; i++)
+            {
+                if (_createdObjects[i] != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(_createdObjects[i]);
+                }
+            }
+            _createdObjects.Clear();
+        }
+
+        private MaskItemData CreateMask(string id, SuitMaterialType material = SuitMaterialType.Latex)
+        {
+            var mask = MaskItemData.CreateRuntime(
+                id,
+                id,
+                MaskCategory.LatexMask,
+                MaskSubType.LatexAirtightValve,
+                0,
+                material,
+                baseAirflow: 0.7f,
+                fixedExpression: false,
+                defaultPeephole: false,
+                defaultMouthMode: MouthApertureMode.FixedClosed,
+                hasAirValve: true);
+            _createdObjects.Add(mask);
+            return mask;
+        }
+
+        private OutfitItemData CreateSuit(string id, SuitMaterialType material = SuitMaterialType.Latex)
+        {
+            var suit = OutfitItemData.CreateRuntime(
+                id,
+                id,
+                EquipSlot.BaseSuit,
+                material,
+                coversChest: true,
+                coversCrotch: true);
+            _createdObjects.Add(suit);
+            return suit;
+        }
+
+        [Test]
+        public void UnequippingMaskAndSuit_RetainsResidueOnBody_Mask_AndSuitIndependently()
+        {
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var residue = new ResidueManager();
+
+            var maskA = CreateMask("mask_A");
+            var maskB = CreateMask("mask_B");
+            var suitA = CreateSuit("suit_A");
+            var suitB = CreateSuit("suit_B");
+
+            masks.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, TubeRoutingMode.External);
+            masks.EquipMask(maskA, animate: false);
+            equip.SetSuitMaterial(SuitMaterialType.Latex);
+            equip.Equip(EquipSlot.BaseSuit, suitA, animate: false);
+
+            residue.Accumulate(BodyZone.Face, ResidueKind.Sweat, 0.25f, equip, masks);
+            residue.Accumulate(BodyZone.Mouth, ResidueKind.Mucus, 0.40f, equip, masks);
+            residue.Accumulate(BodyZone.Crotch, ResidueKind.LoveJuice, 0.50f, equip, masks);
+            residue.Accumulate(BodyZone.Torso, ResidueKind.Sweat, 0.20f, equip, masks);
+
+            // Airtight Latex sweat trap boosts body sweat above raw amount
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Face, ResidueKind.Sweat), Is.GreaterThan(0.25f));
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Torso, ResidueKind.Sweat), Is.GreaterThan(0.20f));
+
+            // Unequip both maskA and suitA
+            masks.UnequipMask(animate: false);
+            equip.Unequip(EquipSlot.BaseSuit, animate: false);
+
+            // All 3 persistence layers remain > 0 after unequip
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Face, ResidueKind.Sweat), Is.GreaterThan(0f));
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Mouth, ResidueKind.Mucus), Is.GreaterThan(0f));
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Crotch, ResidueKind.LoveJuice), Is.GreaterThan(0f));
+
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Face, ResidueKind.Sweat), Is.GreaterThan(0f));
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Mouth, ResidueKind.Mucus, maskA.ItemId), Is.GreaterThan(0f));
+
+            Assert.That(residue.GetResidue(ResidueTarget.Suit, BodyZone.Crotch, ResidueKind.LoveJuice), Is.GreaterThan(0f));
+            Assert.That(residue.GetResidue(ResidueTarget.Suit, BodyZone.Torso, ResidueKind.Sweat, suitA.ItemId), Is.GreaterThan(0f));
+
+            // Equipping different mask/suit starts clean at 0
+            masks.EquipMask(maskB, animate: false);
+            equip.Equip(EquipSlot.BaseSuit, suitB, animate: false);
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Mouth, ResidueKind.Mucus, maskB.ItemId), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Suit, BodyZone.Crotch, ResidueKind.LoveJuice, suitB.ItemId), Is.EqualTo(0f).Within(0.0001f));
+
+            // Re-equipping maskA and suitA restores their original residue
+            masks.EquipMask(maskA, animate: false);
+            equip.Equip(EquipSlot.BaseSuit, suitA, animate: false);
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Mouth, ResidueKind.Mucus, maskA.ItemId), Is.EqualTo(0.40f).Within(0.0001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Suit, BodyZone.Crotch, ResidueKind.LoveJuice, suitA.ItemId), Is.EqualTo(0.50f).Within(0.0001f));
+        }
+
+        [Test]
+        public void MaskDetachMucus_TransfersResidueToBodyAndMask()
+        {
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var residue = new ResidueManager();
+
+            var mask = CreateMask("mask_dildo");
+            masks.SetInteriorMouth(MaskMouthInteriorAttachment.InnerDildo, TubeRoutingMode.InternalOnly);
+            masks.EquipMask(mask, animate: false);
+
+            residue.DepositMaskDetachMucus(masks, 0.45f);
+
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Mouth, ResidueKind.Mucus), Is.GreaterThan(0f));
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Face, ResidueKind.Mucus), Is.GreaterThan(0f));
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Mouth, ResidueKind.Mucus, mask.ItemId), Is.GreaterThan(0f));
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Face, ResidueKind.Mucus, mask.ItemId), Is.GreaterThan(0f));
+            Assert.That(residue.GetTotalResidue(ResidueTarget.Mask, ResidueKind.Mucus, mask.ItemId), Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void WipeAndClean_ClearOnlyTargetedResidueSystem()
+        {
+            var equip = new EquipmentStateManager();
+            var masks = new MaskSystemController(equip);
+            var residue = new ResidueManager();
+
+            var mask = CreateMask("mask_clean");
+            var suit = CreateSuit("suit_clean");
+            masks.EquipMask(mask, animate: false);
+            equip.Equip(EquipSlot.BaseSuit, suit, animate: false);
+
+            residue.Accumulate(BodyZone.Mouth, ResidueKind.Mucus, 0.60f, equip, masks);
+            residue.Accumulate(BodyZone.Crotch, ResidueKind.LoveJuice, 0.70f, equip, masks);
+
+            // Partial wipe on Body Mouth reduces Body Mouth only
+            residue.WipeZone(ResidueTarget.Body, BodyZone.Mouth, 0.25f);
+            Assert.That(residue.GetResidue(ResidueTarget.Body, BodyZone.Mouth, ResidueKind.Mucus), Is.EqualTo(0.35f).Within(0.0001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Mouth, ResidueKind.Mucus, mask.ItemId), Is.EqualTo(0.60f).Within(0.0001f));
+
+            // CleanTarget(Body) zeros Body while leaving Mask and Suit intact
+            residue.CleanTarget(ResidueTarget.Body);
+            Assert.That(residue.GetTotalResidue(ResidueTarget.Body, ResidueKind.Mucus), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(residue.GetTotalResidue(ResidueTarget.Body, ResidueKind.LoveJuice), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Mask, BodyZone.Mouth, ResidueKind.Mucus, mask.ItemId), Is.EqualTo(0.60f).Within(0.0001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Suit, BodyZone.Crotch, ResidueKind.LoveJuice, suit.ItemId), Is.EqualTo(0.70f).Within(0.0001f));
+
+            // CleanTarget(Mask) zeros Mask while leaving Suit intact
+            residue.CleanTarget(ResidueTarget.Mask, mask.ItemId);
+            Assert.That(residue.GetTotalResidue(ResidueTarget.Mask, ResidueKind.Mucus, mask.ItemId), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(residue.GetResidue(ResidueTarget.Suit, BodyZone.Crotch, ResidueKind.LoveJuice, suit.ItemId), Is.EqualTo(0.70f).Within(0.0001f));
+        }
+
+        [Test]
+        public void ShadersCompileAndExist_ForSkinGarmentAndMucusStrand()
+        {
+            Shader skin = Shader.Find("BDSMGame/CharacterSkin2D");
+            Shader garment = Shader.Find("BDSMGame/Garment2D");
+            Shader mucus = Shader.Find("BDSMGame/MucusStrand2D");
+
+            Assert.That(skin, Is.Not.Null, "Missing shader BDSMGame/CharacterSkin2D");
+            Assert.That(garment, Is.Not.Null, "Missing shader BDSMGame/Garment2D");
+            Assert.That(mucus, Is.Not.Null, "Missing shader BDSMGame/MucusStrand2D");
+
+            Assert.That(skin.isSupported, Is.True, "BDSMGame/CharacterSkin2D is not supported");
+            Assert.That(garment.isSupported, Is.True, "BDSMGame/Garment2D is not supported");
+            Assert.That(mucus.isSupported, Is.True, "BDSMGame/MucusStrand2D is not supported");
+
+            Assert.That(ShaderUtil.ShaderHasError(skin), Is.False, "BDSMGame/CharacterSkin2D has shader compile errors");
+            Assert.That(ShaderUtil.ShaderHasError(garment), Is.False, "BDSMGame/Garment2D has shader compile errors");
+            Assert.That(ShaderUtil.ShaderHasError(mucus), Is.False, "BDSMGame/MucusStrand2D has shader compile errors");
+        }
+    }
+}
