@@ -312,7 +312,7 @@ namespace BDSMGame.Core.Physics
                     {
                         float xScale = Mathf.Sqrt(Mathf.Max(0.14f, 1f - 0.80f * uv.y * uv.y));
                         Vector2 headTarget = new Vector2(
-                            headCenter.x + uv.x * headRadii.x * xScale + rimFlareX * Mathf.Sign(uv.x),
+                            headCenter.x + uv.x * headRadii.x * xScale + rimFlareX * uv.x,
                             headCenter.y + uv.y * headRadii.y);
                         float pullAlpha = fit >= 0.999f ? 0.55f : Mathf.Min(1f, headPull * 0.45f);
                         Positions[idx] = Vector2.Lerp(Positions[idx], headTarget, pullAlpha);
