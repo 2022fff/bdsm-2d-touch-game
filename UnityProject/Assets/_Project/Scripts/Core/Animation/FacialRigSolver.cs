@@ -38,6 +38,7 @@ namespace BDSMGame.Core.Animation
         public Vector2 NormalizedGazeTarget;
         public float GagPulse;
         public float InsertionReflexPulse;
+        public float DonningMouthOpenHint;
         public FacialManualOverride ManualOverride;
     }
 
@@ -311,12 +312,15 @@ namespace BDSMGame.Core.Animation
                 float beggingOpen = begging ? 0.22f + 0.12f * Mathf.Abs(Mathf.Sin(safeTime * 6.5f)) : 0f;
                 float climaxOpen = climax ? 0.62f + 0.24f * climaxIntensity : 0f;
                 float distressOpen = (struggling ? 0.36f : (gasping ? 0.18f : 0f)) + gagReflex * 0.45f;
+                float donningOpen = Sanitize01(input.DonningMouthOpenHint);
 
-                mouthOpen = Mathf.Clamp01(0.04f + Mathf.Max(breathOpen + beggingOpen, Mathf.Max(climaxOpen, distressOpen)));
+                mouthOpen = Mathf.Clamp01(0.04f + Mathf.Max(
+                    donningOpen * 0.85f,
+                    Mathf.Max(breathOpen + beggingOpen, Mathf.Max(climaxOpen, distressOpen))));
                 mouthWidth = Mathf.Clamp(
                     (struggling ? 0.45f : 0f) + gagReflex * 0.40f + (climax ? 0.22f : 0f) - (begging ? 0.10f : 0f),
                     -1f, 1f);
-                lipStretch = Mathf.Clamp01((climax ? 0.25f : 0f) + gagReflex * 0.35f);
+                lipStretch = Mathf.Clamp01(Mathf.Max((climax ? 0.25f : 0f) + gagReflex * 0.35f, donningOpen * 0.40f));
                 tongueOut = Mathf.Clamp01(
                     (climax ? 0.38f + 0.32f * climaxIntensity : 0f)
                     + edge01 * 0.24f

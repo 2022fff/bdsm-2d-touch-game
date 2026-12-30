@@ -124,6 +124,7 @@ namespace BDSMGame.Runtime.UI
         public string LastToastMessage { get; private set; } = string.Empty;
         public bool IsToastVisible => _toastBanner != null && _toastBanner.activeSelf;
         public Slider MaskHalfOffSlider { get; private set; }
+        public MaskDonningWindowController DonningWindow { get; private set; }
 
         private struct MeterUi
         {
@@ -249,6 +250,7 @@ namespace BDSMGame.Runtime.UI
 
         private void OnDestroy()
         {
+            DonningWindow?.Cleanup();
             DestroyUnityObject(_tmpFont);
             _tmpFont = null;
             DestroyUnityObject(_createdOsFont);
@@ -332,6 +334,11 @@ namespace BDSMGame.Runtime.UI
             CreateText(showBtnRect, "UI表示 (Tab)", 14f, TextAlignmentOptions.Center);
             _showHudFloatingButton.SetActive(false);
 
+            var donningGo = new GameObject("MaskDonningWindow", typeof(RectTransform));
+            donningGo.transform.SetParent(_canvasRect, false);
+            DonningWindow = donningGo.AddComponent<MaskDonningWindowController>();
+            DonningWindow.Initialize(_bootstrap, _canvasRect, _tmpFont);
+
             SwitchLeftTab(0);
             SwitchRightTab(0);
         }
@@ -394,6 +401,7 @@ namespace BDSMGame.Runtime.UI
             AddButton(maskRow, "< 前", () => CycleMask(-1));
             AddButton(maskRow, "マスク変更 >", () => CycleMask(1));
             AddButton(maskRow, "マスクを外す", () => { _maskIndex = -1; _bootstrap?.MaskSystem?.UnequipMask(animate: true); RefreshMaskLabel(); RefreshInteractiveAndVisualState(); });
+            AddButton(content, "手動装着・挿入ウィンドウ", OpenDonningWindow);
             MaskHalfOffSlider = AddSlider(content, "マスク半脱ぎ", 0f, 1f, 0f, v => _bootstrap?.Equipment?.SetDragProgress(EquipSlot.HoodMask, v));
 
             RectTransform maskColors = CreateRow(content, 28f);
@@ -733,6 +741,31 @@ namespace BDSMGame.Runtime.UI
             _maskIndex = (_maskIndex + delta + count) % count;
             _bootstrap.MaskSystem.EquipMask(_bootstrap.MaskCatalog[_maskIndex], animate: true);
             PushMaskColor();
+            RefreshMaskLabel();
+            RefreshInteractiveAndVisualState();
+        }
+
+        private void OpenDonningWindow()
+        {
+            if (_bootstrap == null || DonningWindow == null)
+            {
+                return;
+            }
+
+            MaskItemData target = _bootstrap.MaskSystem?.ActiveMask;
+            if (target == null && _bootstrap.MaskCatalog != null && _bootstrap.MaskCatalog.Length > 0)
+            {
+                int idx = Mathf.Clamp(_maskIndex >= 0 ? _maskIndex : 0, 0, _bootstrap.MaskCatalog.Length - 1);
+                _maskIndex = idx;
+                target = _bootstrap.MaskCatalog[idx];
+            }
+
+            if (target == null)
+            {
+                return;
+            }
+
+            DonningWindow.OpenWindow(target);
             RefreshMaskLabel();
             RefreshInteractiveAndVisualState();
         }

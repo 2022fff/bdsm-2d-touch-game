@@ -53,6 +53,7 @@ namespace BDSMGame.Runtime
         public PhysiologySimulation Physiology { get; private set; }
         public EquipmentStateManager Equipment { get; private set; }
         public MaskSystemController MaskSystem { get; private set; }
+        public InteractiveMaskDonningController MaskDonning { get; private set; }
         public ResidueManager Residue { get; private set; }
         public ToyInteractionEngine Toys { get; private set; }
         public ProceduralMotionSolver MotionSolver { get; private set; }
@@ -160,6 +161,7 @@ namespace BDSMGame.Runtime
             Physiology = new PhysiologySimulation(PhysiologyConfig);
             Equipment = new EquipmentStateManager();
             MaskSystem = new MaskSystemController(Equipment);
+            MaskDonning = new InteractiveMaskDonningController(Equipment, MaskSystem);
             Residue = new ResidueManager();
             Toys = new ToyInteractionEngine(Equipment, MaskSystem, Residue);
             MotionSolver = new ProceduralMotionSolver();
@@ -256,6 +258,10 @@ namespace BDSMGame.Runtime
 
             float safeDt = dt > 0f ? dt : 0f;
             Equipment.TickTweens(safeDt);
+            if (MaskDonning != null && MaskDonning.IsSessionOpen)
+            {
+                MaskDonning.Step(safeDt);
+            }
 
             float rawStim;
             float eyeAnticipation;
@@ -329,20 +335,22 @@ namespace BDSMGame.Runtime
                 gazeTarget = new Vector2(Mathf.Clamp(delta.x / 2.0f, -1f, 1f), Mathf.Clamp(delta.y / 2.0f, -1f, 1f));
             }
 
+            bool wearingMask = Equipment.IsSlotEquipped(EquipSlot.HoodMask);
             bool oralInsertionActive = Toys.ActiveInsertion.IsActive && Toys.ActiveInsertion.TargetZone == BodyZone.Mouth;
             var facialInput = new FacialRigInput
             {
                 Physiology = snap,
                 VisionState = MaskSystem.ComputeVisionState(),
-                MouthInterior = MaskSystem.MouthInteriorAttachment,
+                MouthInterior = wearingMask ? MaskSystem.MouthInteriorAttachment : MaskMouthInteriorAttachment.None,
                 OralInsertionActive = oralInsertionActive,
                 OralInsertionDepth01 = oralInsertionActive ? Toys.ActiveInsertion.Depth01 : 0f,
                 MouthExternalGagActive = Equipment.IsSlotEquipped(EquipSlot.MouthExternal),
-                WearingMask = Equipment.IsSlotEquipped(EquipSlot.HoodMask),
+                WearingMask = wearingMask,
                 EyeAnticipationLevel = eyeAnticipation,
                 NormalizedGazeTarget = gazeTarget,
                 GagPulse = _gagPulse,
                 InsertionReflexPulse = _insertionReflexPulse,
+                DonningMouthOpenHint = MaskDonning != null && MaskDonning.IsSessionOpen ? MaskDonning.RequiredMouthOpen01 : 0f,
                 ManualOverride = FacialManualOverride
             };
             FacialRigOutput facial = FacialSolver.Evaluate(time, facialInput);
@@ -360,6 +368,7 @@ namespace BDSMGame.Runtime
             audioController?.TickAudio(snap, MaskSystem, Equipment, cursorSpeed, Mathf.Max(maxRotor, handheldHum), anyRotorUnderSuit, isRubbingGarment);
             TickLiveAudioTriggers(safeDt, in snap, rawStim, armsRestrained, motion.RestraintChainTension);
             hudController?.TickHud(safeDt, snap);
+            hudController?.DonningWindow?.TickWindow();
 
             return snap;
         }
@@ -525,6 +534,9 @@ namespace BDSMGame.Runtime
             Physiology.OnRecoveredConsciousness += HandleRecoveredConsciousness;
             MaskSystem.OnInsertionReflex += HandleInsertionReflex;
             MaskSystem.OnMucusStrandSnapped += HandleMucusStrandSnapped;
+            MaskDonning.OnManualInsertionReflex += HandleInsertionReflex;
+            MaskDonning.OnClamshellSnapped += HandleClamshellSnapped;
+            MaskDonning.OnDonningCompleted += HandleDonningCompleted;
             Toys.OnImpactTriggered += HandleImpactTriggered;
             Toys.OnInsertionRetracted += HandleInsertionRetracted;
             Toys.OnBlindStartle += HandleBlindStartle;
@@ -544,6 +556,13 @@ namespace BDSMGame.Runtime
             {
                 MaskSystem.OnInsertionReflex -= HandleInsertionReflex;
                 MaskSystem.OnMucusStrandSnapped -= HandleMucusStrandSnapped;
+            }
+
+            if (MaskDonning != null)
+            {
+                MaskDonning.OnManualInsertionReflex -= HandleInsertionReflex;
+                MaskDonning.OnClamshellSnapped -= HandleClamshellSnapped;
+                MaskDonning.OnDonningCompleted -= HandleDonningCompleted;
             }
 
             if (Toys != null)
@@ -594,6 +613,17 @@ namespace BDSMGame.Runtime
             Residue.Accumulate(BodyZone.Mouth, ResidueKind.Mucus, 0.15f, Equipment, MaskSystem);
             audioController?.SyncRouting(Physiology.Current, MaskSystem, Equipment);
             audioController?.PlayVoiceEvent(VoiceEventKind.InsertionGag, Physiology.Current.ConsciousnessState == ConsciousnessState.Unconscious);
+        }
+
+        private void HandleClamshellSnapped()
+        {
+            audioController?.PlayOneShotSfx("valve");
+            audioController?.PlayOneShotSfx("zipper", 0.7f);
+        }
+
+        private void HandleDonningCompleted()
+        {
+            hudController?.ShowToast("マスクを装着しました");
         }
 
         private void HandleMucusStrandSnapped()
