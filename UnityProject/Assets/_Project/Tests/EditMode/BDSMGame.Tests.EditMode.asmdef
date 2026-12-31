@@ -1,0 +1,29 @@
+{
+  "name": "BDSMGame.Tests.EditMode",
+  "rootNamespace": "BDSMGame.Tests.EditMode",
+  "references": [
+    "BDSMGame.Core",
+    "BDSMGame.Runtime",
+    "UnityEngine.UI",
+    "Unity.InputSystem",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

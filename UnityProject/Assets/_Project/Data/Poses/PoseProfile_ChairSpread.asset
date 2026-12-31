@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85ea2d1b008f1624bbafcf4d6370f141, type: 3}
+  m_Name: PoseProfile_ChairSpread
+  m_EditorClassIdentifier: BDSMGame.Core::BDSMGame.Core.Poses.PoseProfileData
+  PoseId: 1
+  ArmsRestrainedByPose: 1
+  LegsRestrainedByPose: 1
+  MasterCanvasSize: {x: 2048, y: 3072}
+  CameraPresets:
+  - Preset: 0
+    TargetOffset: {x: 0, y: 0}
+    OrthoSize: 5.2
+  - Preset: 1
+    TargetOffset: {x: 0, y: 3}
+    OrthoSize: 1.6
+  - Preset: 2
+    TargetOffset: {x: 0, y: 1.35}
+    OrthoSize: 2
+  - Preset: 3
+    TargetOffset: {x: 0, y: -1.1}
+    OrthoSize: 2.2
+  IkAnchorNormalizedPositions:
+  - {x: 0.22, y: 0.62}
+  - {x: 0.78, y: 0.62}
+  - {x: 0.2, y: 0.22}
+  - {x: 0.8, y: 0.22}
